@@ -1,6 +1,6 @@
 # Project status
 
-**23 December 2026 · Phase 4 verified locally.** Users can register, sign in, edit a private sticky board and sign out. Shared workspaces are next. Hosted CI, deployment and live evaluation remain pending.
+**23 December 2026 · Phase 4.1 verified locally.** Users can register, sign in, edit a private sticky board and sign out during a sync outage. Shared workspaces are next. Hosted CI, deployment and live evaluation remain pending.
 
 ## Documentation review
 
@@ -88,6 +88,14 @@ Reviewed changes following `85ecedf`. A clean staged export on Node 22.18.0 pass
 - **Browser.** The first browser test matched the sign-in fields during navigation. Targeting the named sticky textbox fixed the test. Registration, editing and logout passed, followed by signing back in at phone width and reading the saved text. Inspected the desktop and mobile forms. A separate unseeded `pnpm dev:auth` launch passed `pnpm smoke` and the account flow. The captured development logs contained none of the generated test password, bearer token or database password.
 - **Build.** The initial validator used a control character in a regex. A direct string check passed lint. TypeScript rejected the Argon2 package's ambient const enum with strict module settings. Kept the pinned Argon2id default and verified the encoded hash in unit and integration tests.
 - **Scope.** The browser keeps tokens in memory and requires sign-in after reload. Logout revokes one session. A remote idle socket checks revocation on its next action or broadcast. Account mode has one personal board per new account. Rate limits are local to the API process. No hosted verification ran.
+
+## Phase 4.1 review and verification · 23 December 2026
+
+Reviewed changes following `a3a6658`. A clean export of the staged code on Node 22.18.0 passed the offline frozen install, `pnpm check` (67 unit tests) and the compiled-service runs of `tests/auth.integration.ts` and `tests/board.integration.ts`. Chrome used temporary Docker storage. The two-browser suite verified offline merge and replay after restart.
+
+- **Expiry.** Before the fix, a sticky creation returned 401 while the board still showed Live. The [browser tests](tests/auth-browser.ts) now check read-only Expired state and return to sign-in after both HTTP 401 and scheduled socket expiry. A simulated 403 leaves the session active.
+- **Sign-out.** Stopped sync while leaving the API available. Cancelling sign-out and a simulated logout 503 preserved the draft and active session. A confirmed retry revoked the session. After restart and sign-in the board showed the previously saved text. Vite reported an expected refused socket connection during the outage.
+- **Deferred.** The local Vite proxy shared a throttle allowance between two source IPs. Verify trusted forwarding and independent limits with the deployment proxy in Phase 8. Credentials and unsaved work remain in memory. No hosted checks ran.
 
 ## Next session
 

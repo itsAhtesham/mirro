@@ -62,7 +62,7 @@ export class BoardClient {
   }
 
   private reject(expired = false) {
-    this.expired = expired
+    this.expired = expired && typeof this.identity !== 'string'
     this.rejected = true
     this.editable = false
     this.stop()
@@ -185,6 +185,10 @@ export class BoardClient {
     this.creation ??= createRequest(this.notes.length)
     const outcome = await submitCreation(this.board, this.token, this.creation)
     if (outcome !== 'retry') this.creation = undefined
+    if (outcome === 'unauthorized') {
+      this.reject(true)
+      return
+    }
     return outcome
   }
 }

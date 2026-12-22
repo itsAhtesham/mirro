@@ -15,7 +15,8 @@ Use this table to choose a phase. Each phase links to its checkboxes and accepta
 | [3 · CRDT foundation](TASKS.md#phase-3-crdt-foundation) | Dec 23 | 2.1 | Two browsers and REST agree after concurrent edits, reconnect and restart. A denied write changes nothing. |
 | [3.1 · Collaboration hardening](TASKS.md#phase-31-collaboration-hardening) | Dec 23 | 3 | Merge long text, preserve selections, recover pending edits and retry creation without duplicates. |
 | [4 · Authentication](TASKS.md#phase-4-authentication) | Dec 23 | 2 | A valid session opens both transports. Revoked credentials fail on HTTP and WebSocket. |
-| [5 · Workspaces](TASKS.md#phase-5-workspaces) | Dec 23 | 3, 4 | Workspace and board membership, share links and all four roles work on the server. |
+| [4.1 · Browser session recovery](TASKS.md#phase-41-browser-session-recovery) | Dec 23 | 4 | Expiry stops editing. Users can sign out during a sync outage or keep their pending work. |
+| [5 · Workspaces](TASKS.md#phase-5-workspaces) | Dec 23 | 3, 4.1 | Workspace and board membership, share links and all four roles work on the server. |
 | [6 · Canvas engine](TASKS.md#phase-6-canvas-engine) | Dec 23 | 3, 5 | Pan, zoom, selection, movement and resizing preserve board coordinates and access rules. |
 | [7 · Drawing tools](TASKS.md#phase-7-drawing-tools) | Dec 23 | 6 | All six object types are editable. Personal undo and redo preserve another user's work. |
 | [8 · Realtime collaboration](TASKS.md#phase-8-realtime-collaboration) | Dec 23 | 7 | The deployed evaluator routes and live canvas agree. Six browsers and 10+ editors pass separate runs. |

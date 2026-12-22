@@ -95,11 +95,23 @@ Check a task only after verifying it. Finish a phase when its acceptance criteri
 
 **Acceptance criteria** — A signed-in user can access a protected HTTP route and socket. After logout neither a new request nor an existing socket can perform a protected write. Board-specific permissions follow in Phase 5.
 
+## Phase 4.1 Browser session recovery
+
+**Depends on** [Phase 4](#phase-4-authentication).
+
+- [x] Handle a board HTTP 401 and socket expiry consistently. Keep authorization denials distinct.
+- [x] Let users cancel sign-out with pending edits or confirm discarding unsaved work.
+- [x] Preserve drafts after a failed logout. Retry while sync is down and check session revocation.
+- [x] Test scheduled expiry, HTTP expiry and returning to sign-in from an expired board.
+
+**Acceptance criteria** — Expiry leaves notes readable and stops edits. During a sync outage, cancelling sign-out or receiving a 503 preserves the draft. Successful logout revokes the session and the next sign-in shows the last saved text.
+
 ## Phase 5 Workspaces
 
-**Depends on** [Phase 3](#phase-3-crdt-foundation), [Phase 4](#phase-4-authentication).
+**Depends on** [Phase 3](#phase-3-crdt-foundation), [Phase 4.1](#phase-41-browser-session-recovery).
 
 - [ ] Build the dashboard to create, list and reopen workspaces and boards.
+- [ ] Allow sign-in without an owned board. Restore valid sessions on refresh and reject expired or revoked sessions.
 - [ ] Persist workspace membership and board roles. Keep at least one owner.
 - [ ] Extend account sessions to shared workspaces. Enforce owner, editor, commenter and viewer permissions on HTTP and socket operations.
 - [ ] Issue role-scoped share links and support invitation acceptance and revocation.
@@ -144,6 +156,7 @@ Check a task only after verifying it. Finish a phase when its acceptance criteri
 - [ ] Implement `PATCH /api/boards/{board_id}/objects/{id}` and preserve unspecified fields.
 - [ ] Exercise all four bearer tokens, invalid credentials and isolation between two evaluation sessions.
 - [ ] Deploy the web, API and sync services with HTTPS and secure WebSockets. Enable evaluation hooks on the live test deployment.
+- [ ] Configure trusted proxy addresses for the deployment. Verify separate authentication limits for distinct source IPs and reset after the limit window.
 - [ ] Issue concurrent REST writes before and during browser sessions. Compare live views, reopened boards and GET results.
 - [ ] Run six independent browsers editing simultaneously and check for lost edits.
 - [ ] Run a separate 10+ concurrent editor test including same-object changes. Capture initial load and concurrency timings.

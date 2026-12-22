@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 import { test } from 'node:test'
-import { chromium } from 'playwright'
+import { checkBrowser } from './auth-browser.js'
 import { exerciseSocket } from '../apps/sync/test/auth-socket.js'
 import { accountSession } from '../packages/shared/src/index.js'
 import { connectDatabase, loadHistory, type Database } from '../packages/database/src/index.js'
@@ -103,42 +103,6 @@ async function checkTransports(origin: string, db: Database, restart: () => Prom
   assert.equal(await head(), 1)
 }
 
-async function checkBrowser(origin: string) {
-  const browser = await chromium.launch({ channel: process.env.CI ? 'chromium' : 'chrome' })
-  try {
-    const page = await browser.newPage()
-    page.setDefaultTimeout(8000)
-    const password = randomUUID()
-    const button = (name: string) => page.getByRole('button', { name, exact: true })
-    const credentials = async () => {
-      await page.getByLabel('Email').fill('person@example.com')
-      await page.getByLabel('Password').fill(password)
-    }
-    await page.goto(origin + '/?role=owner')
-    await button('Create account').click()
-    await page.getByLabel('Display name').fill('Riya')
-    await credentials()
-    await button('Create account').click()
-    await page.getByRole('button', { name: 'Sticky note' }).click()
-    await page.getByRole('textbox', { name: 'Sticky note' }).fill('Private board')
-    await page.locator('[data-status="Live"]').waitFor()
-    await button('Sign out').click()
-    await button('Sign in').waitFor()
-    await page.setViewportSize({ width: 390, height: 844 })
-    await credentials()
-    await button('Sign in').click()
-    await page.getByRole('textbox', { name: 'Sticky note' }).waitFor()
-    assert.equal(
-      await page.getByRole('textbox', { name: 'Sticky note' }).inputValue(),
-      'Private board',
-    )
-    await button('Sign out').click()
-    await button('Sign in').waitFor()
-  } finally {
-    await browser.close()
-  }
-}
-
 test('account isolation, expiry and logout protect real HTTP and connected socket edits', () =>
   withStorage(async ({ url }) => {
     const database = url()
@@ -146,9 +110,9 @@ test('account isolation, expiry and logout protect real HTTP and connected socke
     try {
       await withServers(
         database,
-        async (origin, restart) => {
+        async (origin, restart, stopSync) => {
           await checkTransports(origin, storage.db, restart)
-          await checkBrowser(origin)
+          await checkBrowser(origin, storage.db, stopSync, restart)
           // Throttle malformed credentials as well as requests that reach Argon2.
           let status = 0
           for (let i = 0; i < 21 && status !== 429; i++) {

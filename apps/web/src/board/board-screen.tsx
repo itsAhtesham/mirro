@@ -12,14 +12,6 @@ export function BoardScreen(props: Props) {
   const [signingOut, setSigningOut] = useState(false)
   const [logoutError, setLogoutError] = useState(false)
   const demo = typeof identity === 'string'
-  async function logout() {
-    if (!('signOut' in props)) return
-    setSigningOut(true)
-    if (!(await props.signOut())) {
-      setLogoutError(true)
-      setSigningOut(false)
-    }
-  }
   const [view, setView] = useState<View>({
     notes: [],
     editable: false,
@@ -30,6 +22,8 @@ export function BoardScreen(props: Props) {
   const [adding, setAdding] = useState(false)
   const [creation, setCreation] = useState<'created' | 'retry' | 'denied'>('created')
   useEffect(() => {
+    // Pause replay during sign-out. A failed request resumes the same draft.
+    if (signingOut) return
     const online = () => void client.connect()
     const offline = () => client.offline()
     window.addEventListener('online', online)
@@ -40,7 +34,23 @@ export function BoardScreen(props: Props) {
       window.removeEventListener('offline', offline)
       client.stop()
     }
-  }, [client])
+  }, [client, signingOut])
+
+  async function logout() {
+    if (!('signOut' in props)) return
+    if (
+      (view.pending > 0 || creation === 'retry') &&
+      !window.confirm('Signing out will discard any unsaved changes in this tab. Sign out anyway?')
+    )
+      return
+    setLogoutError(false)
+    setSigningOut(true)
+    if (!(await props.signOut())) {
+      client.offline()
+      setLogoutError(true)
+      setSigningOut(false)
+    }
+  }
 
   async function add() {
     setAdding(true)
@@ -50,7 +60,8 @@ export function BoardScreen(props: Props) {
   }
 
   function hint() {
-    if (logoutError) return 'Could not sign out. Please try again.'
+    if (signingOut) return 'Signing out…'
+    if (logoutError) return 'Could not confirm sign-out. Please try again.'
     if (view.status === 'Offline') return 'Keep this tab open. Edits will sync on reconnect.'
     if (!view.editable) return demo ? 'Local demo' : ''
     if (creation === 'retry') return 'Creation unconfirmed. Retry safely using the same request.'
@@ -73,11 +84,7 @@ export function BoardScreen(props: Props) {
         </output>
         <span className="identity">{demo ? identity : identity.user.displayName}</span>
         {!demo && (
-          <button
-            className="logout"
-            disabled={signingOut || adding || (view.editable && view.pending > 0)}
-            onClick={logout}
-          >
+          <button className="logout" disabled={signingOut || adding} onClick={logout}>
             Sign out
           </button>
         )}

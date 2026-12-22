@@ -22,7 +22,11 @@ async function stop(child: ChildProcess) {
 
 export async function withServers(
   database: string,
-  run: (address: string, restart: () => Promise<void>) => Promise<void>,
+  run: (
+    address: string,
+    restart: () => Promise<void>,
+    stopSync: () => Promise<void>,
+  ) => Promise<void>,
   mode: 'demo' | 'accounts' = 'demo',
 ) {
   const syncPort = await freePort()
@@ -71,10 +75,14 @@ export async function withServers(
       webPort,
       '/',
     )
-    await run(`http://127.0.0.1:${webPort}`, async () => {
-      await stop(writer)
-      writer = await sync()
-    })
+    await run(
+      `http://127.0.0.1:${webPort}`,
+      async () => {
+        await stop(writer)
+        writer = await sync()
+      },
+      () => stop(writer),
+    )
   } finally {
     await Promise.all(children.map(stop))
   }

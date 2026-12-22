@@ -26,7 +26,9 @@ The [Phase 3.1 scenarios](../tests/board-hardening.ts) also check cursor positio
 
 Run `pnpm test:auth` with Docker Compose and Chrome. The [account suite](../tests/auth.integration.ts) starts the real services in account mode. Race registrations with the same normalized email, reject invalid credentials and passwordless fixtures, verify a stored hash and session digest, and deny access to another account's board.
 
-After restarting sync, open a socket and block an HTTP write on the board lock. Log out, release the lock and require both the queued request and a new socket edit to fail. Test expiry on another session and confirm the head stays unchanged. In Chrome, register, edit a sticky, sign out, sign back in at phone width and check the saved text. Verify throttling separately at the end.
+After restarting sync, open a socket and block an HTTP write on the board lock. Log out, release the lock and require both the queued request and a new socket edit to fail. Test expiry on another session and confirm the head stays unchanged. Verify throttling separately at the end.
+
+The [browser scenarios](../tests/auth-browser.ts) register, edit a sticky and sign back in at phone width. Expire a session after join to exercise HTTP 401, then shorten a second session before join to exercise the socket timer. Both paths leave the text readable and return to sign-in on logout. Stop sync alone, type a draft, cancel sign-out and simulate a logout 503. Confirm the draft survives both attempts. Retry against the real API, check session revocation and verify the last saved text after restart.
 
 ## Evaluation contract
 

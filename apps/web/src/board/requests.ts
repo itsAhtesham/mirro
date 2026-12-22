@@ -37,6 +37,7 @@ export async function submitCreation(
       signal: AbortSignal.timeout(requestTimeoutMs),
     })
     if (response.ok) return 'created'
+    if (response.status === 401) return 'unauthorized'
     if (isTemporary(response.status)) return 'retry'
     return 'denied'
   } catch {

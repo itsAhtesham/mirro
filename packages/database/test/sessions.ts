@@ -14,10 +14,10 @@ export async function verifyStorage(db: Database, userId: string, token: string)
   assert.equal(row.expiresAt.getTime() - row.createdAt.getTime(), 3600000)
 }
 
-export async function expireSession(db: Database, token: string) {
+export async function expireSession(db: Database, token: string, expiresAt = new Date(0)) {
   await db
     .update(schema.sessions)
-    .set({ expiresAt: new Date(0) })
+    .set({ expiresAt })
     .where(eq(schema.sessions.digest, digestToken(token)))
 }
 
