@@ -86,10 +86,12 @@ Check a task only after verifying it. Finish a phase when its acceptance criteri
 
 **Depends on** [Phase 2](#phase-2-database).
 
-- [ ] Implement validated registration and password hashing. Test duplicate identities and invalid input.
-- [ ] Implement sign-in, session expiry and logout. Keep credentials out of logs.
-- [ ] Resolve the authenticated principal from HTTP bearer credentials and socket authentication.
-- [ ] Reject missing, invalid, expired and revoked credentials. Recheck existing connections after logout.
+- [x] Implement validated registration and password hashing. Test duplicate identities and invalid input.
+- [x] Implement sign-in, session expiry and logout. Keep credentials out of logs.
+- [x] Resolve the authenticated principal from HTTP bearer credentials and socket authentication.
+- [x] Reject missing, invalid, expired and revoked credentials. Recheck existing connections after logout.
+- [x] Verify account creation, private sticky editing and sign-out in a browser. Check the saved board after signing back in.
+- [x] Race logout against a blocked board append and verify the revision stays unchanged.
 
 **Acceptance criteria** — A signed-in user can access a protected HTTP route and socket. After logout neither a new request nor an existing socket can perform a protected write. Board-specific permissions follow in Phase 5.
 
@@ -99,7 +101,7 @@ Check a task only after verifying it. Finish a phase when its acceptance criteri
 
 - [ ] Build the dashboard to create, list and reopen workspaces and boards.
 - [ ] Persist workspace membership and board roles. Keep at least one owner.
-- [ ] Replace prototype principals with real sessions. Enforce owner, editor, commenter and viewer permissions on HTTP and socket operations.
+- [ ] Extend account sessions to shared workspaces. Enforce owner, editor, commenter and viewer permissions on HTTP and socket operations.
 - [ ] Issue role-scoped share links and support invitation acceptance and revocation.
 - [ ] Test cross-board isolation and revoked invitations. Keep a downgraded editor connected as a live viewer and disable editing.
 

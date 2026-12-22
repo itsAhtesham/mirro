@@ -2,8 +2,10 @@ import { and, eq } from 'drizzle-orm'
 import type { Database } from './client.js'
 import { StorageError } from './errors.js'
 import { boardMembers, boards, boardUpdates } from './schema.js'
+import { lockSession } from './sessions.js'
 
 type PendingUpdate = Omit<typeof boardUpdates.$inferInsert, 'sequence' | 'createdAt'> & {
+  sessionDigest?: string | null
   expectedHead: number
   writerFence: number
 }
@@ -11,7 +13,7 @@ type PendingUpdate = Omit<typeof boardUpdates.$inferInsert, 'sequence' | 'create
 // The caller authenticates the actor and validates the CRDT change before this commit.
 export function appendBoardUpdate(db: Database, pending: PendingUpdate) {
   return db.transaction(async (tx) => {
-    const { expectedHead, writerFence, ...update } = pending
+    const { expectedHead, writerFence, sessionDigest, ...update } = pending
     // Lock the board and the grant together so a concurrent role change cannot race the append.
     const [current] = await tx
       .select({
@@ -25,6 +27,7 @@ export function appendBoardUpdate(db: Database, pending: PendingUpdate) {
       .where(and(eq(boards.id, update.boardId), eq(boardMembers.userId, update.actorId)))
       .for('update')
 
+    if (sessionDigest != null) await lockSession(tx, sessionDigest, update.actorId)
     if (!current || (current.role !== 'owner' && current.role !== 'editor')) {
       throw new StorageError('BOARD_EDIT_DENIED')
     }

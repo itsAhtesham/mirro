@@ -126,3 +126,19 @@ export const boardUpdates = pgTable(
     check('positive_update_revision', sql`${t.generation} > 0 AND ${t.sequence} > 0`),
   ],
 )
+
+export const sessions = pgTable(
+  'sessions',
+  {
+    digest: text('digest').primaryKey(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    createdAt: createdAt(),
+    expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+  },
+  (t) => [
+    index('sessions_by_user').on(t.userId),
+    check('session_digest', sql`${t.digest} ~ '^[0-9a-f]{64}$'`),
+  ],
+)

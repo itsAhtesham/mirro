@@ -2,7 +2,7 @@
 
 Mirro is a planned realtime collaborative whiteboard for the India AI Open Round 2 Full Stack Developer challenge at the Scale level. Teams will be able to sketch systems, group ideas and turn a discussion into action items on a shared canvas.
 
-**Status · Local collaboration prototype.** Two browsers and a REST client can edit the same sticky note. PostgreSQL stores accepted Yjs changes for replay after a sync restart. Authentication, the full canvas, evaluation hooks and AI features are still planned.
+**Status · Local accounts and collaboration.** Create an account and edit a private sticky board. PostgreSQL stores sessions and accepted Yjs updates. Shared workspaces, the full canvas, evaluation hooks and AI features are still planned.
 
 ## Run locally
 
@@ -17,12 +17,26 @@ Open [the preview](http://localhost:5173). In a second terminal run `pnpm smoke`
 
 | Workspace | Local endpoint | Current responsibility |
 | --- | --- | --- |
-| apps/web | http://localhost:5173 | React preview or sticky board |
-| apps/api | http://127.0.0.1:4100/health | Health and optional demo REST forwarding |
-| apps/sync | http://127.0.0.1:4101/health | Health and optional Yjs board writer |
+| apps/web | http://localhost:5173 | Preview, account screens or shared demo |
+| apps/api | http://127.0.0.1:4100/health | Account sessions and board REST forwarding |
+| apps/sync | http://127.0.0.1:4101/health | Session checks and Yjs board writers |
 | apps/worker | http://127.0.0.1:4102/health | Worker process health |
 
 To change server ports, copy `.env.example` to `.env` and edit the relevant port values. Restart development processes after changing them. The config package validates each service's own port. Shared response types live in `packages/shared`, React components in `packages/ui` and typed storage operations in `packages/database`.
+
+### Try authentication
+
+Stop the preview. Follow the [local storage instructions](#optional-local-storage) to set a single-quoted PostgreSQL password in the ignored root `.env`. Leave `DATABASE_URL` empty for Compose. Install dependencies, then run
+
+```sh
+pnpm infra:up
+pnpm db:migrate
+pnpm dev:auth
+```
+
+Open [Mirro](http://localhost:5173) and choose **Create account**. Use a display name, email and a 15–128 character passphrase. Registration opens a private board without seeding. Add a sticky, wait for **Live**, sign out, then sign back in to reopen it. The default WebSocket origin is `http://localhost:5173`. Set `PUBLIC_ORIGIN` to match the address you open.
+
+Sessions last one hour. This version holds the browser token in memory, so refreshing the page requires signing in again. **Sign out** revokes that session. Separate logins stay active. Run `pnpm test:auth` with Docker Compose and Chrome for an isolated [authentication test](docs/TESTING.md#authentication).
 
 ### Try the shared board
 

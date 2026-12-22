@@ -1,0 +1,157 @@
+.accounts {
+  padding: 24px;
+  box-sizing: border-box;
+}
+.account-card {
+  display: grid;
+  grid-template-columns: 1fr 1.1fr;
+  width: min(900px, 100%);
+  background: white;
+  border: 1px solid #e0e1ee;
+  border-radius: 24px;
+  box-shadow: 0 20px 70px #2b256212;
+  overflow: hidden;
+}
+.account-art {
+  position: relative;
+  background: radial-gradient(#c9c7f0 1px, transparent 1px) 0 0/19px 19px #eeedff;
+  min-height: 480px;
+}
+.account-art .brand {
+  position: absolute;
+  left: 32px;
+  top: 30px;
+}
+.paper {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  width: 37%;
+  aspect-ratio: 1;
+  box-shadow: 0 6px 8px #21215014;
+  font:
+    italic 30px/1.08 Georgia,
+    serif;
+  text-align: center;
+  border-radius: 3px;
+}
+.idea {
+  left: 16%;
+  top: 24%;
+  transform: rotate(-9deg);
+  background: #ffeb88;
+}
+.plan {
+  right: 13%;
+  bottom: 13%;
+  transform: rotate(8deg);
+  background: #b5f0d7;
+}
+.account-art > svg {
+  position: absolute;
+  width: 26%;
+  bottom: 20%;
+  left: 21%;
+  color: #4338ca;
+}
+.accounts form {
+  padding: clamp(28px, 5vw, 58px);
+  align-self: center;
+  min-width: 0;
+}
+.accounts form .brand {
+  display: none;
+}
+.accounts h1 {
+  font-size: clamp(27px, 3.4vw, 34px);
+}
+.accounts p {
+  margin: 8px 0 26px;
+}
+.accounts label {
+  display: block;
+  font-size: 14px;
+  font-weight: 600;
+  margin: 17px 0 0;
+}
+.accounts input {
+  display: block;
+  width: 100%;
+  border: 1px solid #cbcde1;
+  border-radius: 9px;
+  padding: 12px;
+  margin-top: 7px;
+  box-sizing: border-box;
+  font: 400 16px system-ui;
+  color: inherit;
+}
+.accounts input:focus {
+  outline: 3px solid #dcd9ff;
+  border-color: #4338ca;
+}
+.accounts small {
+  display: block;
+  color: #535771;
+  margin-top: 6px;
+}
+.accounts [role='alert'] {
+  color: #af2444;
+  margin: 12px 0;
+  font-size: 14px;
+}
+.accounts button,
+.logout {
+  cursor: pointer;
+  font: 600 14px system-ui;
+  border: 0;
+  background: transparent;
+  color: #4338ca;
+  padding: 0;
+}
+.accounts button:disabled,
+.logout:disabled {
+  opacity: 0.65;
+  cursor: wait;
+}
+.accounts .submit {
+  margin: 24px 0 18px;
+  padding: 14px;
+  width: 100%;
+  background: #4338ca;
+  color: white;
+  border-radius: 10px;
+  font-size: 16px;
+}
+.switch {
+  text-align: center;
+  color: #535771;
+  font-size: 14px;
+}
+.board .identity {
+  max-width: 20vw;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  white-space: nowrap;
+}
+.logout {
+  white-space: nowrap;
+}
+@media (max-width: 720px) {
+  .account-card {
+    display: block;
+    max-width: 440px;
+  }
+  .accounts form .brand {
+    display: flex;
+    margin-bottom: 32px;
+  }
+  .account-art {
+    display: none;
+  }
+  .accounts {
+    padding: 14px;
+  }
+  .board-bar:has(.logout) .identity {
+    display: none;
+  }
+}

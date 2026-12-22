@@ -6,6 +6,9 @@ export default defineConfig(({ mode }) => {
   return {
     plugins: [react()],
     define: {
+      'import.meta.env.VITE_ACCOUNTS': JSON.stringify(
+        process.env.MIRRO_AUTH === 'true' || mode === 'production',
+      ),
       'import.meta.env.VITE_BOARD_DEMO': JSON.stringify(process.env.MIRRO_DEMO === 'true'),
     },
     server: {

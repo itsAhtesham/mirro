@@ -16,6 +16,8 @@ Run the [browser test](../tests/board.integration.ts). Explain why the offline s
 
 For Phase 3.1, put the caret before `release` in `Plan release`. Append ` today` from another window and type `the ` at the original caret. Explain how Yjs relative positions preserve the intended result, `Plan the release today`. Then show [Retry note](../apps/web/src/board/requests.ts). Even if the browser received the broadcast before the HTTP response was lost, it resends the same key and the same original coordinates.
 
+For Phase 4, follow [registration](../apps/api/src/auth/routes.ts) into [account storage](../packages/database/src/accounts.ts). Explain why Argon2id protects passwords and why the database can look up a random session token by digest. Demonstrate [logout during a blocked write](../packages/database/test/sessions.ts). The request passed the initial check before waiting for the board. The transaction checks the session again after it acquires the lock. Show how the same rule applies to an [already connected socket](../apps/sync/test/auth-socket.ts).
+
 ## Suggested rehearsal
 
 | Minutes | Demonstration |

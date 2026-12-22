@@ -10,7 +10,8 @@
     "react": "19.3.1",
     "@mirro/ui": "workspace:*",
     "react-dom": "19.3.1",
-    "@mirro/crdt": "workspace:*"
+    "@mirro/crdt": "workspace:*",
+    "@mirro/shared": "workspace:*"
   },
   "devDependencies": {
     "@types/react": "19.3.4",

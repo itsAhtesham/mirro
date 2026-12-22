@@ -1,5 +1,11 @@
 # Storage and recovery design
 
+## Phase 4 sessions
+
+The [sessions migration](../packages/database/migrations/0003_account_sessions.sql) stores the SHA-256 digest of a random 32-byte bearer token, its user and timestamps. PostgreSQL sets the one-hour expiration. Logout deletes the session row. Subsequent sign-ins remove expired rows for that account. [Registration](../packages/database/src/accounts.ts) inserts the user, private workspace, board, memberships and session in one transaction. The unique email constraint settles racing registrations.
+
+The writer checks the session when dequeuing a request. After obtaining the board and membership locks, the append transaction [locks the active session](../packages/database/src/sessions.ts) for the same actor. A logout that commits first prevents the pending append. If the append acquires the session lock first, logout waits until that transaction finishes. A failed session check returns `UNAUTHORIZED`.
+
 ## Implemented in Phase 2
 
 The [Drizzle schema](../packages/database/src/schema.ts) and [initial migration](../packages/database/migrations/0000_initial_storage.sql) define users, workspaces, workspace members, boards, board members and board updates. After changing the schema, run `pnpm db:generate`, review the generated SQL and commit it with its migration metadata. Apply pending migrations with `pnpm db:migrate`. Keep applied migrations immutable.

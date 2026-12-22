@@ -23,6 +23,7 @@ async function stop(child: ChildProcess) {
 export async function withServers(
   database: string,
   run: (address: string, restart: () => Promise<void>) => Promise<void>,
+  mode: 'demo' | 'accounts' = 'demo',
 ) {
   const syncPort = await freePort()
   const apiPort = await freePort()
@@ -32,7 +33,9 @@ export async function withServers(
     API_PORT: String(apiPort),
     SYNC_PORT: String(syncPort),
     DATABASE_URL: database,
-    MIRRO_DEMO: 'true',
+    MIRRO_DEMO: String(mode === 'demo'),
+    MIRRO_AUTH: String(mode === 'accounts'),
+    PUBLIC_ORIGIN: 'http://127.0.0.1:' + webPort,
     NODE_ENV: 'test',
   }
   const children: ChildProcess[] = []

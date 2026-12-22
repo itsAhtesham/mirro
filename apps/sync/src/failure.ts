@@ -11,6 +11,8 @@ export class Rejected extends Error {
 
 export function failure(error: unknown) {
   if (error instanceof Rejected) return error
+  if (error instanceof StorageError && error.code === 'UNAUTHORIZED')
+    return new Rejected(401, error.code)
   if (error instanceof StorageError)
     return new Rejected(error.code === 'BOARD_EDIT_DENIED' ? 403 : 409, error.code)
   return new Rejected(500, 'SYNC_UNAVAILABLE')

@@ -4,12 +4,21 @@ import {
   appendBoardUpdate,
   loadHistory,
   readRole,
+  resolveSession,
   StorageError,
   type Database,
 } from '@mirro/database'
 import { createHash } from 'node:crypto'
 
-export type Listener = (data: Buffer | 'BOARD_EDIT_DENIED' | 'SYNC_UNAVAILABLE') => void
+export interface Principal {
+  userId: string
+  sessionDigest: string | null
+  expiresAt: Date | null
+}
+
+export type Listener = (
+  data: Buffer | 'UNAUTHORIZED' | 'BOARD_EDIT_DENIED' | 'SYNC_UNAVAILABLE',
+) => void
 
 type Edit =
   | { kind: 'socket'; generation: number; data: Buffer }
@@ -56,13 +65,17 @@ export async function openWriter(db: Database, boardId: string) {
     return next
   }
 
-  async function access(actorId: string) {
-    const role = await readRole(db, boardId, actorId)
+  async function access(actor: Principal) {
+    if (actor.sessionDigest !== null) {
+      const session = await resolveSession(db, actor.sessionDigest)
+      if (session?.userId !== actor.userId) throw new StorageError('UNAUTHORIZED')
+    }
+    const role = await readRole(db, boardId, actor.userId)
     if (!role) throw new StorageError('BOARD_EDIT_DENIED')
     return role === 'editor' || role === 'owner'
   }
 
-  const listeners = new Map<Listener, string>()
+  const listeners = new Map<Listener, Principal>()
   async function broadcast(payload: Buffer) {
     await Promise.all(
       [...listeners].map(async ([send, actor]) => {
@@ -72,8 +85,9 @@ export async function openWriter(db: Database, boardId: string) {
         } catch (error) {
           listeners.delete(send)
           send(
-            error instanceof StorageError && error.code === 'BOARD_EDIT_DENIED'
-              ? 'BOARD_EDIT_DENIED'
+            error instanceof StorageError &&
+              (error.code === 'BOARD_EDIT_DENIED' || error.code === 'UNAUTHORIZED')
+              ? error.code
               : 'SYNC_UNAVAILABLE',
           )
         }
@@ -83,7 +97,7 @@ export async function openWriter(db: Database, boardId: string) {
 
   return {
     join(
-      actor: string,
+      actor: Principal,
       send: Listener,
       ready: (state: Buffer, generation: number, editable: boolean) => void,
     ) {
@@ -96,15 +110,16 @@ export async function openWriter(db: Database, boardId: string) {
     leave(send: Listener) {
       listeners.delete(send)
     },
-    read(actor: string) {
+    read(actor: Principal) {
       return serial(async () => {
         await access(actor)
         return live.notes()
       })
     },
-    write(actorId: string, operationId: string, edit: Edit) {
+    write(actor: Principal, operationId: string, edit: Edit) {
       return serial(async () => {
-        if (!(await access(actorId))) throw new StorageError('BOARD_EDIT_DENIED')
+        const actorId = actor.userId
+        if (!(await access(actor))) throw new StorageError('BOARD_EDIT_DENIED')
         if (edit.kind === 'socket' && edit.generation !== generation)
           throw new StorageError('STALE_BOARD_REVISION')
         const requestKey = fingerprintEdit(edit)
@@ -145,6 +160,7 @@ export async function openWriter(db: Database, boardId: string) {
           operationId,
           generation,
           writerFence,
+          sessionDigest: actor.sessionDigest,
           expectedHead: head,
           payload,
           origin: edit.kind,

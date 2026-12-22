@@ -1,5 +1,20 @@
 # HTTP and realtime contracts
 
+## Account sessions · Phase 4
+
+Use `pnpm dev:auth` for local accounts. The [authentication routes](../apps/api/src/auth/routes.ts) use JSON and send `Cache-Control: no-store`. These are Mirro application routes. The competition hooks below remain separate.
+
+| Route | Input | Success |
+| --- | --- | --- |
+| POST `/api/auth/register` | `displayName`, `email`, `password` | 201 with a new account, session and private board |
+| POST `/api/auth/login` | `email`, `password` | 200 with an independent session for the account |
+| GET `/api/auth/me` | Bearer token | 200 with `userId` and `expiresAt` |
+| POST `/api/auth/logout` | Bearer token | 204 after revoking only this session |
+
+Registration and login return `{token, expiresAt, user: {id, email, displayName}, board}`. The [shared schemas](../packages/shared/src/auth.ts) trim names and emails. Email uniqueness ignores case. Passwords preserve spaces and accept 15–128 Unicode code points. Invalid input returns 400, duplicate registration 409, invalid credentials 401 and throttled requests 429.
+
+Send `Authorization: Bearer <token>` to protected HTTP routes. For `/sync/{board_id}`, the browser origin must match `PUBLIC_ORIGIN`. Send the token in the first JSON message with `kind` set to `join`. Sync checks sessions before sending state and again on operations and broadcasts. An idle socket opened elsewhere detects logout on its next operation or broadcast, or closes at expiry. Credentials never belong in URLs.
+
 ## Local sticky demo · Phase 3
 
 Only `pnpm dev:board` enables the demo in the standard development commands. It uses the first seeded board and lets anyone on the local demo choose a test role. Keep the demo private. The evaluation surface below remains planned for Phase 8.

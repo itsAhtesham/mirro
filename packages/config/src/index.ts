@@ -25,3 +25,12 @@ export function loadPort(service: Service): number {
   if (existsSync(file)) loadEnvFile(file)
   return servicePort(service, process.env)
 }
+
+export function appMode(env: NodeJS.ProcessEnv) {
+  if (env.MIRRO_DEMO === 'true') {
+    if (env.MIRRO_AUTH === 'true' || env.NODE_ENV?.trim().toLowerCase() === 'production')
+      throw new Error('Demo identities cannot be enabled with accounts or in production')
+    return 'demo'
+  }
+  return env.MIRRO_AUTH === 'true' || env.NODE_ENV === 'production' ? 'accounts' : 'preview'
+}

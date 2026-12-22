@@ -4,3 +4,5 @@ export interface Health {
   service: Service
   status: 'ok'
 }
+export * from './auth.js'
+export * from './demo.js'

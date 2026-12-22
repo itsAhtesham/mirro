@@ -1,14 +1,25 @@
 import { useEffect, useState } from 'react'
-import { role } from '@mirro/crdt'
+import type { AccountSession, DemoRole } from '@mirro/shared'
 import { MirroMark } from '@mirro/ui'
 import { BoardClient, type View } from './client.js'
 import { Sticky } from './sticky.js'
 import './style.css'
 
-export function DemoBoard() {
-  const identity = role
-    .catch('viewer')
-    .parse(new URLSearchParams(location.search).get('role') ?? 'owner')
+type Props = { identity: DemoRole } | { identity: AccountSession; signOut: () => Promise<boolean> }
+
+export function BoardScreen(props: Props) {
+  const { identity } = props
+  const [signingOut, setSigningOut] = useState(false)
+  const [logoutError, setLogoutError] = useState(false)
+  const demo = typeof identity === 'string'
+  async function logout() {
+    if (!('signOut' in props)) return
+    setSigningOut(true)
+    if (!(await props.signOut())) {
+      setLogoutError(true)
+      setSigningOut(false)
+    }
+  }
   const [view, setView] = useState<View>({
     notes: [],
     editable: false,
@@ -39,14 +50,15 @@ export function DemoBoard() {
   }
 
   function hint() {
+    if (logoutError) return 'Could not sign out. Please try again.'
     if (view.status === 'Offline') return 'Keep this tab open. Edits will sync on reconnect.'
-    if (!view.editable) return 'Local demo'
+    if (!view.editable) return demo ? 'Local demo' : ''
     if (creation === 'retry') return 'Creation unconfirmed. Retry safely using the same request.'
     if (creation === 'denied') return 'The server declined this note.'
     return 'Drag a note by its top edge'
   }
 
-  const canAdd = view.status === 'Live' && view.editable && !adding
+  const canAdd = view.status === 'Live' && view.editable && !adding && !signingOut
   return (
     <div className="board">
       <div className="board-bar">
@@ -59,7 +71,16 @@ export function DemoBoard() {
           {view.status}
           {view.pending > 0 && ` · ${view.pending} pending`}
         </output>
-        <span className="identity">{identity}</span>
+        <span className="identity">{demo ? identity : identity.user.displayName}</span>
+        {!demo && (
+          <button
+            className="logout"
+            disabled={signingOut || adding || (view.editable && view.pending > 0)}
+            onClick={logout}
+          >
+            Sign out
+          </button>
+        )}
       </div>
       <div className="workspace" aria-label="Whiteboard">
         {view.notes.length === 0 && (
@@ -76,7 +97,7 @@ export function DemoBoard() {
           <Sticky
             key={note.id}
             note={note}
-            editable={view.editable}
+            editable={view.editable && !signingOut}
             watchSelection={(capture) => {
               client.beforeRemoteEdit = capture
             }}
@@ -85,6 +106,11 @@ export function DemoBoard() {
         ))}
       </div>
       <div className="board-footer">
+        {view.status === 'Expired' && (
+          <span role="alert">
+            Session ended. Copy any unsaved text, then sign out to log in again.
+          </span>
+        )}
         {view.status === 'Rejected' && (
           <span role="alert">Edit rejected. Copy unsaved text before reloading.</span>
         )}
@@ -93,7 +119,7 @@ export function DemoBoard() {
             {creation === 'retry' ? 'Retry note' : '＋ Sticky note'}
           </button>
         )}
-        {!view.editable && view.status !== 'Rejected' && <span>View only</span>}
+        {!view.editable && view.status === 'Live' && <span>View only</span>}
         <span>{hint()}</span>
       </div>
     </div>

@@ -13,11 +13,11 @@ Serve the built web app over HTTPS. Route `/api/` to the API and `/sync/` to a p
 | PUBLIC_ORIGIN | Web origin used by the API, proxy and sync origin checks |
 | DATABASE_URL | Private PostgreSQL connection for trusted services |
 | REDIS_URL | Queue connection and optional Pub/Sub delivery |
-| AUTH_SECRET | Server-side credential signing secret |
+| NODE_ENV | Set to `production` for account mode. Demo identities are forbidden in production. |
 | AI_PROVIDER, AI_MODEL, AI_API_KEY | Worker configuration and provider credential |
 | EVAL_ENABLED | Enable required test hooks on the submission deployment |
 
-Keep real values in the host's secret store. Publish only placeholders in a future environment example. Exclude screenshots, credentials and bearer tokens from Git, build output and logs. Do not expose private configuration in the frontend bundle.
+Keep real values in the host's secret store. Exclude screenshots, credentials and bearer tokens from Git, build output and logs. Do not expose private configuration in the frontend bundle. Opaque sessions require no signing secret. Before deployment, verify the exact public origin, proxy client addresses and registration and login throttling behind the TLS proxy. The local limits count requests by IP in one API process.
 
 ## Release sequence
 

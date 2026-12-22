@@ -1,12 +1,5 @@
-import {
-  Board,
-  InvalidPatch,
-  serverMessage,
-  session,
-  type Note,
-  type Patch,
-  type Role,
-} from '@mirro/crdt'
+import { demoSession, type DemoRole } from '@mirro/shared'
+import { Board, InvalidPatch, serverMessage, type Note, type Patch } from '@mirro/crdt'
 import { createRequest, isTemporary, requestTimeoutMs, submitCreation } from './requests.js'
 
 export function reconnectDelay(attempt: number) {
@@ -16,7 +9,7 @@ export function reconnectDelay(attempt: number) {
 export interface View {
   notes: Note[]
   editable: boolean
-  status: 'Connecting' | 'Live' | 'Saving' | 'Offline' | 'Rejected'
+  status: 'Expired' | 'Connecting' | 'Live' | 'Saving' | 'Offline' | 'Rejected'
   pending: number
 }
 
@@ -37,15 +30,17 @@ export class BoardClient {
   private editable = false
   private connected = false
   private rejected = false
+  private expired = false
   private token = ''
   private board = ''
 
   constructor(
-    private readonly role: Role,
+    private readonly identity: DemoRole | { board: string; token: string },
     private readonly render: (view: View) => void,
   ) {}
 
   private status(): View['status'] {
+    if (this.expired) return 'Expired'
     if (this.rejected) return 'Rejected'
     if (!this.connected) return this.generation ? 'Offline' : 'Connecting'
     return this.pending.size ? 'Saving' : 'Live'
@@ -66,7 +61,8 @@ export class BoardClient {
     this.notes = this.doc.notes()
   }
 
-  private reject() {
+  private reject(expired = false) {
+    this.expired = expired
     this.rejected = true
     this.editable = false
     this.stop()
@@ -96,19 +92,24 @@ export class BoardClient {
     clearTimeout(this.reconnectTimer)
     const version = ++this.version
     try {
-      const response = await fetch('/api/demo/session', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify(this.role),
-        signal: AbortSignal.timeout(requestTimeoutMs),
-      })
-      if (version !== this.version) return
-      if (isTemporary(response.status)) return this.reconnect(version)
-      if (!response.ok) return this.reject()
-      const credentials = session.parse(await response.json())
-      if (version !== this.version) return
-      this.token = credentials.token
-      this.board = credentials.board
+      if (typeof this.identity === 'string') {
+        const response = await fetch('/api/demo/session', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify(this.identity),
+          signal: AbortSignal.timeout(requestTimeoutMs),
+        })
+        if (version !== this.version) return
+        if (isTemporary(response.status)) return this.reconnect(version)
+        if (!response.ok) return this.reject()
+        const credentials = demoSession.parse(await response.json())
+        if (version !== this.version) return
+        this.token = credentials.token
+        this.board = credentials.board
+      } else {
+        this.token = this.identity.token
+        this.board = this.identity.board
+      }
       const protocol = location.protocol === 'https:' ? 'wss' : 'ws'
       const socket = new WebSocket(`${protocol}://${location.host}/sync/${this.board}`)
       this.socket = socket
@@ -142,6 +143,7 @@ export class BoardClient {
               break
             case 'error':
               if (message.code === 'SYNC_UNAVAILABLE') return socket.close()
+              if (message.code === 'UNAUTHORIZED') return this.reject(true)
               return this.reject()
           }
           this.publish()

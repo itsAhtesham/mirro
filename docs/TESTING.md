@@ -22,6 +22,12 @@ Run `pnpm test:board` with Docker Compose and Google Chrome installed. CI instal
 
 The [Phase 3.1 scenarios](../tests/board-hardening.ts) also check cursor position and backward selection, merged text at 4,097 units with either browser offline, pending edits across restart and a temporary PostgreSQL append failure. Playwright drops a successful create response and compares the original request and retry. REST checks cover malformed text, multilingual replay and mixed-case UUID retries after restart.
 
+## Authentication
+
+Run `pnpm test:auth` with Docker Compose and Chrome. The [account suite](../tests/auth.integration.ts) starts the real services in account mode. Race registrations with the same normalized email, reject invalid credentials and passwordless fixtures, verify a stored hash and session digest, and deny access to another account's board.
+
+After restarting sync, open a socket and block an HTTP write on the board lock. Log out, release the lock and require both the queued request and a new socket edit to fail. Test expiry on another session and confirm the head stays unchanged. In Chrome, register, edit a sticky, sign out, sign back in at phone width and check the saved text. Verify throttling separately at the end.
+
 ## Evaluation contract
 
 1. With the evaluation flag enabled, call `POST /api/eval/session` twice. Validate the five [response fields](API.md), distinct boards and four independent principals per session.

@@ -7,7 +7,7 @@ import { appendBoardUpdate, schema, StorageError, type Database } from '../src/i
 const { boards, boardUpdates, boardMembers } = schema
 
 // Confirm that another backend is actually blocked by this transaction before releasing it.
-async function waitForBlockedWriter(tx: Database) {
+export async function waitForBlockedWriter(tx: Database) {
   const deadline = Date.now() + 5000
   while (Date.now() < deadline) {
     const { rows } = await tx.execute(sql`

@@ -4,7 +4,8 @@ import { test } from 'node:test'
 import { chromium, type Page } from 'playwright'
 import { withStorage } from './storage-fixture.js'
 import { withServers } from './board-servers.js'
-import { session, sticky } from '../packages/crdt/src/index.js'
+import { demoSession } from '../packages/shared/src/index.js'
+import { sticky } from '../packages/crdt/src/index.js'
 import { connectDatabase, loadHistory, fixture } from '../packages/database/src/index.js'
 
 import {
@@ -69,7 +70,7 @@ async function clients(address: string, restart: () => Promise<void>, database: 
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify(role),
       })
-      return session.parse(await response.json())
+      return demoSession.parse(await response.json())
     }
     const owner = await login('owner')
     const viewer = await login('viewer')

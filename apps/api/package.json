@@ -8,8 +8,11 @@
     "start": "node dist/main.js"
   },
   "dependencies": {
+    "@fastify/rate-limit": "10.3.0",
     "@mirro/config": "workspace:*",
     "@mirro/shared": "workspace:*",
-    "fastify": "5.12.10"
+    "@node-rs/argon2": "2.2.2",
+    "fastify": "5.12.10",
+    "@mirro/database": "workspace:*"
   }
 }

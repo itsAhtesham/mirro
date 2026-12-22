@@ -1,21 +1,18 @@
 import type { FastifyInstance } from 'fastify'
 import { clientMessage, maxFrameBytes, type ServerMessage } from '@mirro/crdt'
 import { WebSocketServer, WebSocket } from 'ws'
-import type { Listener, Writer } from './writer.js'
+import type { Authorize } from './access.js'
+import type { Listener } from './writer.js'
 import { Rejected, failure } from './failure.js'
 
-export function sockets(
-  app: FastifyInstance,
-  writer: Writer,
-  path: string,
-  identify: (token: string) => string,
-) {
+export function sockets(app: FastifyInstance, authorize: Authorize, origin: string) {
   const server = new WebSocketServer({ noServer: true, maxPayload: maxFrameBytes })
   app.server.on('upgrade', (request, socket, head) => {
-    if (request.url !== path) return socket.destroy()
-    server.handleUpgrade(request, socket, head, (ws) => server.emit('connection', ws))
+    const board = /^\/sync\/([a-f0-9-]{36})$/i.exec(request.url ?? '')?.[1]
+    if (!board || request.headers.origin !== origin) return socket.destroy()
+    server.handleUpgrade(request, socket, head, (ws) => connect(ws, board))
   })
-  server.on('connection', (ws) => {
+  function connect(ws: WebSocket, board: string) {
     const send = (message: ServerMessage) => {
       if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(message))
     }
@@ -29,12 +26,14 @@ export function sockets(
       else send({ kind: 'update', data: data.toString('base64') })
     }
     const timer = setTimeout(() => ws.close(1013, 'Join timed out'), 5000)
+    let expiry: NodeJS.Timeout | undefined
     ws.on('error', () => ws.terminate())
     ws.on('close', () => {
       clearTimeout(timer)
-      writer.leave(publish)
+      clearTimeout(expiry)
+      connection?.writer.leave(publish)
     })
-    let actor: string | undefined
+    let connection: Awaited<ReturnType<Authorize>> | undefined
     let pending = Promise.resolve()
     ws.on('message', (raw, binary) => {
       pending = pending
@@ -44,15 +43,21 @@ export function sockets(
           const parsed = clientMessage.safeParse(JSON.parse(raw.toString()))
           if (!parsed.success) throw new Rejected(400, 'INVALID_MESSAGE')
           const message = parsed.data
-          if (message.kind === 'join' && !actor) {
-            actor = identify(message.token)
+          if (message.kind === 'join' && !connection) {
+            connection = await authorize(board, message.token)
+            const { writer, actor } = connection
             await writer.join(actor, publish, (data, generation, editable) => {
               if (ws.readyState !== WebSocket.OPEN) throw new Rejected(400, 'CLOSED')
               clearTimeout(timer)
+              if (actor.expiresAt)
+                expiry = setTimeout(
+                  () => fail('UNAUTHORIZED'),
+                  Math.max(0, actor.expiresAt.getTime() - Date.now()),
+                )
               send({ kind: 'state', data: data.toString('base64'), generation, editable })
             })
-          } else if (message.kind === 'edit' && actor) {
-            await writer.write(actor, message.id, {
+          } else if (message.kind === 'edit' && connection) {
+            await connection.writer.write(connection.actor, message.id, {
               kind: 'socket',
               generation: message.generation,
               data: Buffer.from(message.data, 'base64'),
@@ -64,7 +69,7 @@ export function sockets(
           fail(error instanceof SyntaxError ? 'INVALID_MESSAGE' : failure(error).code)
         })
     })
-  })
+  }
   app.addHook('preClose', async () => {
     for (const client of server.clients) client.terminate()
     server.close()

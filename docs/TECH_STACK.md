@@ -16,12 +16,16 @@ The scaffold uses pnpm workspaces, React, Vite, Fastify and Zod. The database pa
 | Local UI | Zustand | Keep tool choice, viewport and selection separate from shared board data. Test independent selections. |
 | Collaboration | Yjs and ws, proposed IndexedDB via y-indexeddb | The [local adapter](CRDT.md#phase-3-prototype) gives the writer control over admission, persistence and delivery. Test persistent offline storage in Phase 9. |
 | API | Node.js, Fastify, Zod | Reuse validated request schemas. Assert exact evaluation payloads in contract tests. |
-| Identity | Short-lived bearer tokens, server-side membership checks and a maintained password hashing library | Support evaluator tokens and revocation. Test role changes on open connections. |
+| Identity | Argon2id via @node-rs/argon2, opaque PostgreSQL sessions, Fastify rate limiting | Verify expiry and logout on HTTP and existing sockets. Evaluation sessions follow in Phase 8. |
 | Storage | PostgreSQL and Drizzle ORM | Couple update appends, sequence checks and undo records transactionally. Test migrations and snapshot replay. |
 | Jobs | Redis and BullMQ | Separate long model calls from interactive edits. Test retries and duplicate delivery. |
 | AI | Provider adapter for Gemini or OpenAI | Choose after checking available credentials, output quality, latency and cost. Validate structured responses with deterministic fixtures and a live smoke test. |
 | Testing | Vitest and Playwright | Test domain rules, independent browser sessions and offline behaviour. Include real service integration tests. |
 | Operations | Docker Compose, reverse proxy with TLS, GitHub Actions | Reproduce the service topology locally and verify public HTTPS and WebSocket access on deployment. |
+
+## Authentication choices
+
+Phase 4 uses 19 MiB of memory, two iterations and one lane for Argon2id, following the [OWASP password storage guidance](https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html). The 15-character minimum follows the [authentication guidance](https://cheatsheetseries.owasp.org/cheatsheets/Authentication_Cheat_Sheet.html). The [session](https://cheatsheetseries.owasp.org/cheatsheets/Session_Management_Cheat_Sheet.html) and [WebSocket](https://cheatsheetseries.owasp.org/cheatsheets/WebSocket_Security_Cheat_Sheet.html) guides informed token generation, digest storage, origin checks and message authorization.
 
 ## Decisions to defer
 

@@ -1,6 +1,6 @@
 # Project status
 
-**23 December 2026 · Phase 3.1 verified locally.** Two browsers and REST now preserve long merged text and support safe retries after temporary failures. Authentication is next. Hosted CI, deployment and live evaluation remain pending.
+**23 December 2026 · Phase 4 verified locally.** Users can register, sign in, edit a private sticky board and sign out. Shared workspaces are next. Hosted CI, deployment and live evaluation remain pending.
 
 ## Documentation review
 
@@ -79,8 +79,18 @@ Reviewed changes following `804bdcd`. A clean export of the staged source on Nod
 - **P2 · Recovery.** Dropping a successful creation response and retrying produced one new note. Eight queued text updates crossed a sync restart. A temporary database constraint blocked an append and the client retried after the constraint was removed. A denied operation stopped replay and retained the draft in the tab.
 - **Deferred.** Role downgrades can still interrupt live viewing (Phase 5). Concurrent additions can occupy identical coordinates (Phase 6). Pending work remains in memory. Writer replacement, durable offline recovery and restore are tracked in Phase 9.
 
+## Phase 4 review and verification · 23 December 2026
+
+Reviewed changes following `85ecedf`. A clean staged export on Node 22.18.0 passed the frozen offline install, `pnpm check` (67 unit tests), `pnpm test:storage` and the compiled-service runs of `tests/board.integration.ts` and `tests/auth.integration.ts`. Local services used temporary Docker storage and Chrome. Drizzle generation found no schema drift.
+
+- **Accounts.** Simultaneous registrations with equivalent emails returned 201 and 409. Checked Argon2id password hashes, per-session digests, one-hour expiry, independent logins, invalid credentials, fixture rejection, throttling and isolation between accounts. The demo session endpoint returned 404 in account mode.
+- **Logout.** After a sync restart, a protected socket opened with the original token. Logout completed while an HTTP append waited on a PostgreSQL lock. The waiting request returned 401. That socket and new connections rejected revoked credentials. Expiring a different session also blocked writes and the board stayed at revision 1.
+- **Browser.** The first browser test matched the sign-in fields during navigation. Targeting the named sticky textbox fixed the test. Registration, editing and logout passed, followed by signing back in at phone width and reading the saved text. Inspected the desktop and mobile forms. A separate unseeded `pnpm dev:auth` launch passed `pnpm smoke` and the account flow. The captured development logs contained none of the generated test password, bearer token or database password.
+- **Build.** The initial validator used a control character in a regex. A direct string check passed lint. TypeScript rejected the Argon2 package's ambient const enum with strict module settings. Kept the pinned Argon2id default and verified the encoded hash in unit and integration tests.
+- **Scope.** The browser keeps tokens in memory and requires sign-in after reload. Logout revokes one session. A remote idle socket checks revocation on its next action or broadcast. Account mode has one personal board per new account. Rate limits are local to the API process. No hosted verification ran.
+
 ## Next session
 
-Start [Phase 4](TASKS.md#phase-4-authentication) with validated registration and password hashing. Test session expiry and logout on HTTP and already-open sockets.
+Start [Phase 5](TASKS.md#phase-5-workspaces) with a dashboard for the personal workspace and boards. Extend access to all four roles, share links and live role changes.
 
 For future entries, include date, commit, environment, completed task, command or scenario, observed outcome, remaining issue and next step. Keep local and deployed evidence separate.

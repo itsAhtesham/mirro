@@ -1,3 +1,4 @@
+import { sessionToken } from '@mirro/shared'
 import { z } from 'zod'
 
 export const textLimit = 4096
@@ -32,11 +33,8 @@ export const notePatch = boardPatch.refine(({ text }) => !text || text.length <=
 export type Note = z.infer<typeof sticky>
 export type Patch = z.infer<typeof notePatch>
 
-export const role = z.enum(['owner', 'editor', 'viewer'])
-export type Role = z.infer<typeof role>
-export const session = z.strictObject({ board: uuid, token: z.uuid() })
 export const clientMessage = z.discriminatedUnion('kind', [
-  z.strictObject({ kind: z.literal('join'), token: z.uuid() }),
+  z.strictObject({ kind: z.literal('join'), token: z.union([sessionToken, z.uuid()]) }),
   z.strictObject({
     kind: z.literal('edit'),
     id: operationId,
