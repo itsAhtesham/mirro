@@ -1,6 +1,6 @@
 # Project status
 
-**23 December 2026 · Phase 3 verified locally.** Two browsers and REST can edit one shared sticky board, reconnect and recover committed edits after a sync restart. Authentication is next. Hosted CI, deployment and live evaluation remain pending.
+**23 December 2026 · Phase 3.1 verified locally.** Two browsers and REST now preserve long merged text and support safe retries after temporary failures. Authentication is next. Hosted CI, deployment and live evaluation remain pending.
 
 ## Documentation review
 
@@ -68,6 +68,16 @@ Reviewed the changes following `598d49e`. A clean export of the staged code on N
 - **P2 · Offline detection, fixed.** In the first browser run, disabling networking left the existing socket open and the editor never showed Offline. The client now closes that socket on the offline event and reconnects on the online event. The browser regression waits for Offline before typing and compares both replicas after reconnect.
 - **Local launch.** Started `pnpm dev:board` against a disposable database. Early probes ran before the API was listening. Once the services started, `pnpm smoke` passed. A 390-pixel-wide viewer received the owner's text with creation, movement and editing disabled.
 - **Scope.** The [demo](README.md#try-the-shared-board) uses selectable fixture identities on one local board. The [ws adapter](docs/CRDT.md#phase-3-prototype) stages a full copy per edit. Unacknowledged edits disappear if the tab closes. Persistent offline storage, snapshots and compaction belong to Phase 9. No hosted checks ran.
+
+## Phase 3.1 review and verification · 23 December 2026
+
+Reviewed changes following `804bdcd`. A clean export of the staged source on Node 22.18.0 passed the offline frozen install, `pnpm check` (55 tests), `pnpm test:storage` and `pnpm exec tsx --test tests/board.integration.ts`. These local tests used Chrome, PostgreSQL and Redis. See the [browser scenarios](tests/board-hardening.ts) and [editing rules](docs/CRDT.md#phase-31-editing-rules).
+
+- **P1 · Text merge.** Two inserts into 4,095 units previously stopped sync. With either browser offline, both clients and REST retained 4,097 units. Both clients continued editing after shortening the note.
+- **P1 · Selection.** The first fix passed the model test but Chrome still moved the caret from 5 to 18. Capturing selection immediately before applying remote data preserved position 5 and the direction of a backward selection.
+- **P2 · Replay.** Malformed surrogates returned 400. Multilingual text, emoji and combining characters survived restart. UUID casing changes no longer alter retry identity. A separate upgrade check created and patched an uppercase note with the Phase 3 writer. The new writer accepted lowercase retries without advancing revision 2 and then edited the same note.
+- **P2 · Recovery.** Dropping a successful creation response and retrying produced one new note. Eight queued text updates crossed a sync restart. A temporary database constraint blocked an append and the client retried after the constraint was removed. A denied operation stopped replay and retained the draft in the tab.
+- **Deferred.** Role downgrades can still interrupt live viewing (Phase 5). Concurrent additions can occupy identical coordinates (Phase 6). Pending work remains in memory. Writer replacement, durable offline recovery and restore are tracked in Phase 9.
 
 ## Next session
 

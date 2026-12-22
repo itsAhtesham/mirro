@@ -1,8 +1,17 @@
 import * as Y from 'yjs'
 import { z } from 'zod'
 
-import { notePatch, sticky, type Note, type Patch } from './protocol.js'
+import {
+  boardPatch,
+  noteInput,
+  objectId,
+  sticky,
+  textLimit,
+  type Note,
+  type Patch,
+} from './protocol.js'
 
+const newNote = noteInput.extend({ id: objectId })
 const plainText = z.array(z.strictObject({ insert: z.string() }))
 
 // Keep the common prefix and suffix as shared characters, including surrogate pairs.
@@ -23,6 +32,9 @@ function editText(text: Y.Text, value: string) {
   const inserted = after.slice(start, after.length - end).join('')
   if (inserted) text.insert(offset, inserted)
 }
+
+// Raised only before a transaction starts, so the caller can continue editing.
+export class InvalidPatch extends Error {}
 
 export class Board {
   private readonly doc = new Y.Doc()
@@ -76,9 +88,30 @@ export class Board {
     }
   }
 
+  // Older updates may still use a mixed-case Y.Map key. Keep the original shared type.
+  storedId(id: string) {
+    const canonical = objectId.parse(id)
+    if (this.objects.has(canonical)) return canonical
+    return [...this.objects.keys()].find((key) => key.toLowerCase() === canonical)
+  }
+
+  // Anchor both ends to Yjs characters so remote edits can shift the selection.
+  anchorSelection(id: string, start: number, end: number) {
+    const map = this.objects.get(this.storedId(id) ?? id)
+    const text: unknown = map instanceof Y.Map ? map.get('text') : undefined
+    if (!(text instanceof Y.Text)) throw new Error('Unknown text')
+    const from = Y.createRelativePositionFromTypeIndex(text, start)
+    const to = start === end ? from : Y.createRelativePositionFromTypeIndex(text, end, -1)
+    return () => {
+      const left = Y.createAbsolutePositionFromRelativePosition(from, this.doc)
+      const right = Y.createAbsolutePositionFromRelativePosition(to, this.doc)
+      if (left && right) return { start: left.index, end: right.index }
+    }
+  }
+
   create(input: Note) {
-    const { id, text, ...fields } = sticky.parse(input)
-    if (this.objects.has(id)) throw new Error('Duplicate object')
+    const { id, text, ...fields } = newNote.parse(input)
+    if (this.storedId(id)) throw new Error('Duplicate object')
     return this.change(() => {
       const map = new Y.Map<unknown>()
       for (const [key, value] of Object.entries(fields)) map.set(key, value)
@@ -88,21 +121,37 @@ export class Board {
   }
 
   patch(id: string, input: Patch) {
-    const changes = notePatch.parse(input)
-    const map = this.objects.get(id)
+    const result = boardPatch.safeParse(input)
+    if (!result.success) throw new InvalidPatch('Invalid note change')
+    const changes = result.data
+    const map = this.objects.get(this.storedId(id) ?? id)
     if (!(map instanceof Y.Map)) throw new Error('Unknown object')
+    const text: unknown = map.get('text')
+    if (!(text instanceof Y.Text)) throw new Error('Unknown text')
+    if (
+      changes.text !== undefined &&
+      changes.text.length > textLimit &&
+      changes.text.length >= text.length
+    )
+      throw new InvalidPatch('Shorten the merged note before adding text')
     return this.change(() => {
       for (const [key, value] of Object.entries(changes)) {
         if (key !== 'text') map.set(key, value)
       }
-      const text: unknown = map.get('text')
-      if (changes.text !== undefined && text instanceof Y.Text) editText(text, changes.text)
+      if (changes.text !== undefined) editText(text, changes.text)
     })
   }
 
   // Incoming binary changes are applied only to a disposable copy. In this prototype
   // socket clients can edit existing notes, while creation goes through REST.
   stage(data: Uint8Array) {
+    // Bound each socket insertion independently of the accumulated document length.
+    let inserted = 0
+    for (const struct of Y.decodeUpdate(data).structs) {
+      if (struct instanceof Y.Item && struct.content instanceof Y.ContentString)
+        inserted += struct.length
+    }
+    if (inserted > textLimit) throw new Error('Text update too large')
     const copy = new Board()
     copy.apply(this.snapshot())
     const entries = [...copy.objects.entries()].map(([id, map]) => {

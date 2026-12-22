@@ -20,6 +20,8 @@ Run `pnpm test:board` with Docker Compose and Google Chrome installed. CI instal
 3. Disconnect the editor, append text locally and prepend text as owner. Reconnect and verify both edits survive. Change the writer fence and verify a valid PATCH now fails without publishing.
 4. Restart sync, retry saved REST and socket requests, reload a browser and compare the board again. Finally change the same coordinate from disconnected replicas and require both clients to agree with REST on one of the two values.
 
+The [Phase 3.1 scenarios](../tests/board-hardening.ts) also check cursor position and backward selection, merged text at 4,097 units with either browser offline, pending edits across restart and a temporary PostgreSQL append failure. Playwright drops a successful create response and compares the original request and retry. REST checks cover malformed text, multilingual replay and mixed-case UUID retries after restart.
+
 ## Evaluation contract
 
 1. With the evaluation flag enabled, call `POST /api/eval/session` twice. Validate the five [response fields](API.md), distinct boards and four independent principals per session.

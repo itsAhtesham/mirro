@@ -13,6 +13,7 @@ Use this table to choose a phase. Each phase links to its checkboxes and accepta
 | [2 · Database](TASKS.md#phase-2-database) | Dec 22 | 1 | Fresh migrations and seed data work. PostgreSQL survives restart and Redis accepts a test job. |
 | [2.1 · Storage hardening](TASKS.md#phase-21-storage-hardening) | Dec 23 | 2 | Regression tests cover configuration, safe seeding, concurrent revocation, email normalization and typed storage failures. |
 | [3 · CRDT foundation](TASKS.md#phase-3-crdt-foundation) | Dec 23 | 2.1 | Two browsers and REST agree after concurrent edits, reconnect and restart. A denied write changes nothing. |
+| [3.1 · Collaboration hardening](TASKS.md#phase-31-collaboration-hardening) | Dec 23 | 3 | Merge long text, preserve selections, recover pending edits and retry creation without duplicates. |
 | [4 · Authentication](TASKS.md#phase-4-authentication) | Dec 23 | 2 | A valid session opens both transports. Revoked credentials fail on HTTP and WebSocket. |
 | [5 · Workspaces](TASKS.md#phase-5-workspaces) | Dec 23 | 3, 4 | Workspace and board membership, share links and all four roles work on the server. |
 | [6 · Canvas engine](TASKS.md#phase-6-canvas-engine) | Dec 23 | 3, 5 | Pan, zoom, selection, movement and resizing preserve board coordinates and access rules. |

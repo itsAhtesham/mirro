@@ -17,7 +17,7 @@ export function DemoBoard() {
   })
   const [client] = useState(() => new BoardClient(identity, setView))
   const [adding, setAdding] = useState(false)
-  const [error, setError] = useState('')
+  const [creation, setCreation] = useState<'created' | 'retry' | 'denied'>('created')
   useEffect(() => {
     const online = () => void client.connect()
     const offline = () => client.offline()
@@ -33,14 +33,17 @@ export function DemoBoard() {
 
   async function add() {
     setAdding(true)
-    setError('')
-    try {
-      await client.add()
-    } catch {
-      setError('Note creation failed. Check your connection and try again.')
-    } finally {
-      setAdding(false)
-    }
+    const outcome = await client.add()
+    if (outcome) setCreation(outcome)
+    setAdding(false)
+  }
+
+  function hint() {
+    if (view.status === 'Offline') return 'Keep this tab open. Edits will sync on reconnect.'
+    if (!view.editable) return 'Local demo'
+    if (creation === 'retry') return 'Creation unconfirmed. Retry safely using the same request.'
+    if (creation === 'denied') return 'The server declined this note.'
+    return 'Drag a note by its top edge'
   }
 
   const canAdd = view.status === 'Live' && view.editable && !adding
@@ -74,28 +77,24 @@ export function DemoBoard() {
             key={note.id}
             note={note}
             editable={view.editable}
+            watchSelection={(capture) => {
+              client.beforeRemoteEdit = capture
+            }}
             change={(patch) => client.edit(note.id, patch)}
           />
         ))}
       </div>
       <div className="board-footer">
-        {view.status === 'Rejected' ? (
+        {view.status === 'Rejected' && (
           <span role="alert">Edit rejected. Copy unsaved text before reloading.</span>
-        ) : view.editable ? (
-          <button className="add-note" disabled={!canAdd} onClick={add}>
-            ＋ Sticky note
-          </button>
-        ) : (
-          <span>View only</span>
         )}
-        <span>
-          {error ||
-            (view.status === 'Offline'
-              ? 'Keep this tab open. Edits will sync on reconnect.'
-              : view.editable
-                ? 'Drag a note by its top edge'
-                : 'Local demo')}
-        </span>
+        {view.editable && (
+          <button className="add-note" disabled={!canAdd} onClick={add}>
+            {creation === 'retry' ? 'Retry note' : '＋ Sticky note'}
+          </button>
+        )}
+        {!view.editable && view.status !== 'Rejected' && <span>View only</span>}
+        <span>{hint()}</span>
       </div>
     </div>
   )

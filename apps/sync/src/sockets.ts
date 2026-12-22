@@ -1,7 +1,7 @@
 import type { FastifyInstance } from 'fastify'
-import { clientMessage, type ServerMessage } from '@mirro/crdt'
+import { clientMessage, maxFrameBytes, type ServerMessage } from '@mirro/crdt'
 import { WebSocketServer, WebSocket } from 'ws'
-import type { Writer } from './writer.js'
+import type { Listener, Writer } from './writer.js'
 import { Rejected, failure } from './failure.js'
 
 export function sockets(
@@ -10,7 +10,7 @@ export function sockets(
   path: string,
   identify: (token: string) => string,
 ) {
-  const server = new WebSocketServer({ noServer: true, maxPayload: 70000 })
+  const server = new WebSocketServer({ noServer: true, maxPayload: maxFrameBytes })
   app.server.on('upgrade', (request, socket, head) => {
     if (request.url !== path) return socket.destroy()
     server.handleUpgrade(request, socket, head, (ws) => server.emit('connection', ws))
@@ -19,11 +19,16 @@ export function sockets(
     const send = (message: ServerMessage) => {
       if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(message))
     }
-    const publish = (data: Buffer | null) => {
-      if (data) send({ kind: 'update', data: data.toString('base64') })
-      else ws.close(1008, 'Access revoked')
+    const fail = (code: string) => {
+      send({ kind: 'error', code })
+      if (code === 'SYNC_UNAVAILABLE') ws.close(1011, 'Sync unavailable')
+      else ws.close(1008, 'Request rejected')
     }
-    const timer = setTimeout(() => ws.close(1008, 'Join required'), 5000)
+    const publish: Listener = (data) => {
+      if (typeof data === 'string') fail(data)
+      else send({ kind: 'update', data: data.toString('base64') })
+    }
+    const timer = setTimeout(() => ws.close(1013, 'Join timed out'), 5000)
     ws.on('error', () => ws.terminate())
     ws.on('close', () => {
       clearTimeout(timer)
@@ -56,11 +61,7 @@ export function sockets(
           } else throw new Rejected(401, 'JOIN_REQUIRED')
         })
         .catch((error: unknown) => {
-          send({
-            kind: 'error',
-            code: error instanceof SyntaxError ? 'INVALID_MESSAGE' : failure(error).code,
-          })
-          ws.close(1008, 'Edit rejected')
+          fail(error instanceof SyntaxError ? 'INVALID_MESSAGE' : failure(error).code)
         })
     })
   })

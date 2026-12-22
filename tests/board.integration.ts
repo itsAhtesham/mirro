@@ -7,9 +7,15 @@ import { withServers } from './board-servers.js'
 import { session, sticky } from '../packages/crdt/src/index.js'
 import { connectDatabase, loadHistory, fixture } from '../packages/database/src/index.js'
 
-async function status(page: Page, value: string) {
-  await page.locator(`[data-status="${value}"]`).waitFor({ timeout: 12000 })
-}
+import {
+  status,
+  checkSelection,
+  checkOverflow,
+  checkPendingRestart,
+  checkTemporaryFailure,
+  checkLostResponse,
+  checkRestReplay,
+} from './board-hardening.js'
 
 async function socketProbe(
   page: Page,
@@ -191,6 +197,13 @@ async function clients(address: string, restart: () => Promise<void>, database: 
         .waitFor({ timeout: 5000 })
     }
     assert.equal(await history(), beforeRestart + 2)
+    await checkSelection(a, b)
+    await checkOverflow(a, b, read)
+    await checkOverflow(b, a, read)
+    await checkPendingRestart(a, b, restart)
+    await checkTemporaryFailure(a, b, storage.db)
+    await checkLostResponse(a, read)
+    await checkRestReplay(path, async () => (await login('owner')).token, restart, read, history)
     assert.deepEqual(errors, [])
   } finally {
     await storage.close()

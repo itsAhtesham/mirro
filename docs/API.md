@@ -8,6 +8,8 @@ Only `pnpm dev:board` enables the demo in the standard development commands. It 
 - Send `Authorization: Bearer <token>` to `GET /api/boards/{board_id}/objects`. Owners and editors can POST a sticky to that path or PATCH fields at `/api/boards/{board_id}/objects/{id}`. See the [input schemas](../packages/crdt/src/protocol.ts). An optional UUID `Idempotency-Key` identifies a retry and becomes the object ID on creation. Reusing a key with another actor, command or payload returns 409.
 - Open `/sync/{board_id}` and send a `join` message with the token. The server returns `state` with the generation, edit permission and base64 Yjs data. Each `edit` carries a UUID, generation and base64 update. A committed edit produces an `update` broadcast and an `ack` for its sender. A rejected edit produces an `error` and closes the connection.
 
+The demo normalizes object and operation UUIDs to lowercase before lookup and request comparison. Bearer tokens remain case-sensitive. A client retrying an unconfirmed creation must reuse both the key and original body. POST and PATCH reject unpaired UTF-16 surrogates and direct text values over 4,096 UTF-16 units. GET can return [longer merged text](CRDT.md#phase-31-editing-rules).
+
 ## Required evaluation surface · S1–S2
 
 Keep paths and field names exact. Use an environment flag on the deployment. The proposed name is `EVAL_ENABLED`. Enable it for evaluation and isolate generated boards from regular users. Avoid extra login steps for the evaluator.

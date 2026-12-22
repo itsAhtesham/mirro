@@ -69,6 +69,19 @@ Check a task only after verifying it. Finish a phase when its acceptance criteri
 
 **Acceptance criteria** — Both clients and REST return identical object IDs and values after reconnect and server restart. Independent changes survive. A rejected edit leaves the live board and durable log unchanged. See [CRDT design](docs/CRDT.md).
 
+## Phase 3.1 Collaboration hardening
+
+**Depends on** [Phase 3](#phase-3-crdt-foundation).
+
+- [x] Preserve concurrent insertions past the input limit in either order and allow the note to be shortened.
+- [x] Validate Unicode and normalize operation and object UUIDs before lookup and fingerprinting. Test retries after restart.
+- [x] Preserve the request ID and payload when a create response is lost. Verify only one note appears.
+- [x] Preserve the cursor and selection when another browser edits the same text.
+- [x] Retry temporary failures with bounded backoff. Verify pending edits survive a sync restart and denied writes stop replay.
+- [x] Simplify status handling, share validation limits and reuse the note list on acknowledgement.
+
+**Acceptance criteria** — Two browsers and REST agree on the complete text after reconnect. Retried requests leave one committed result. Invalid text leaves existing notes intact. See [regression scenarios](tests/board-hardening.ts).
+
 ## Phase 4 Authentication
 
 **Depends on** [Phase 2](#phase-2-database).
@@ -88,7 +101,7 @@ Check a task only after verifying it. Finish a phase when its acceptance criteri
 - [ ] Persist workspace membership and board roles. Keep at least one owner.
 - [ ] Replace prototype principals with real sessions. Enforce owner, editor, commenter and viewer permissions on HTTP and socket operations.
 - [ ] Issue role-scoped share links and support invitation acceptance and revocation.
-- [ ] Test cross-board isolation, revoked invitations and an editor downgraded during a session.
+- [ ] Test cross-board isolation and revoked invitations. Keep a downgraded editor connected as a live viewer and disable editing.
 
 **Acceptance criteria** — Exercise the [access matrix](docs/API.md) with four accounts. A downgraded editor immediately loses write access on both transports. Another workspace's board stays inaccessible. Test comments, restore and AI permissions again when those actions exist.
 
@@ -98,6 +111,7 @@ Check a task only after verifying it. Finish a phase when its acceptance criteri
 
 - [ ] Render a board viewport with infinite pan and pointer-centred zoom.
 - [ ] Map screen and board coordinates consistently for input, selection and rendering.
+- [ ] Keep independently created notes discoverable when two people add them at the same position.
 - [ ] Implement single selection, multi-selection and resize handles.
 - [ ] Route drag and resize gestures through shared board operations. Keep viewport and selection local.
 - [ ] Handle keyboard focus, gesture cancellation and read-only interaction.
@@ -145,6 +159,7 @@ Check a task only after verifying it. Finish a phase when its acceptance criteri
 - [ ] Compare snapshot plus subsequent updates against full replay after a restart.
 - [ ] Save, list and preview versions. Restrict restore to authorized users and preserve the pre-restore state.
 - [ ] Reconnect a stale client after restore and verify it cannot silently overwrite the restored version.
+- [ ] Refresh an outdated head before restaging and retire a writer that loses its fence. Rejoin clients on generation changes.
 
 **Acceptance criteria** — A browser reload during a network outage preserves both users' independent edits after reconnect. Compacted state matches full replay. A restored version survives restart and stale clients cannot replace it.
 

@@ -14,6 +14,8 @@ For [Phase 3](CRDT.md#phase-3-prototype), follow a drag from the [sticky handle]
 
 Run the [browser test](../tests/board.integration.ts). Explain why the offline suffix and online prefix both survive in `New Design brief`, while conflicting assignments to `x` produce a single value. Show the stale writer rejection and point out the cost of copying the document for every edit.
 
+For Phase 3.1, put the caret before `release` in `Plan release`. Append ` today` from another window and type `the ` at the original caret. Explain how Yjs relative positions preserve the intended result, `Plan the release today`. Then show [Retry note](../apps/web/src/board/requests.ts). Even if the browser received the broadcast before the HTTP response was lost, it resends the same key and the same original coordinates.
+
 ## Suggested rehearsal
 
 | Minutes | Demonstration |

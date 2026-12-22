@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { describe, expect, it } from 'vitest'
 import * as Y from 'yjs'
-import { Board, type Note } from '../src/index.js'
+import { Board, notePatch, textLimit, type Note } from '../src/index.js'
 
 const initial: Note = {
   id: randomUUID(),
@@ -80,5 +80,72 @@ describe('Yjs sticky notes', () => {
       expect(() => left.stage(Y.encodeStateAsUpdate(bad))).toThrow()
       expect(left.notes()).toEqual([initial])
     }
+  })
+})
+
+describe('collaboration input boundaries', () => {
+  it('preserves both inserts past the editing limit in either order and allows gradual shortening', () => {
+    const server = new Board()
+    const base = 'a'.repeat(textLimit - 1)
+    const left = new Board()
+    const right = new Board()
+    left.apply(server.create({ ...initial, text: base }))
+    right.apply(server.snapshot())
+    const first = left.patch(initial.id, { text: 'A' + base })
+    const second = right.patch(initial.id, { text: base + 'B' })
+    const merged = server.stage(first).stage(second)
+    const expected = [{ ...initial, text: 'A' + base + 'B' }]
+    expect(merged.notes()).toEqual(expected)
+    expect(server.stage(second).stage(first).notes()).toEqual(expected)
+    const third = new Board()
+    third.apply(server.snapshot())
+    const extra = third.patch(initial.id, { text: 'C' + base })
+    const large = merged.stage(extra)
+    const text = large.notes()[0]?.text
+    if (!text) throw new Error('Missing note')
+    expect(() => large.patch(initial.id, { text: text + '!' })).toThrow()
+    large.patch(initial.id, { text: text.slice(1) })
+    large.patch(initial.id, { text: 'shorter' })
+    expect(large.notes()[0]?.text).toBe('shorter')
+    expect(notePatch.safeParse({ text }).success).toBe(false)
+    expect(() => new Board().create({ ...initial, text })).toThrow()
+  })
+
+  it('rejects a single oversized socket insertion', () => {
+    const { left } = pair()
+    const doc = new Y.Doc()
+    Y.applyUpdate(doc, left.snapshot())
+    const vector = Y.encodeStateVector(doc)
+    const map = doc.getMap<Y.Map<Y.Text>>('objects').get(initial.id)
+    map?.get('text')?.insert(0, 'a'.repeat(textLimit + 1))
+    expect(() => left.stage(Y.encodeStateAsUpdate(doc, vector))).toThrow('Text update too large')
+    expect(left.notes()).toEqual([initial])
+  })
+
+  it.each(['A\ud800B', '\udc00', '\udc00\ud800'])(
+    'rejects unpaired surrogates before mutation',
+    (text) => {
+      const { left } = pair()
+      expect(() => new Board().create({ ...initial, text })).toThrow()
+      expect(() => left.patch(initial.id, { text, x: 9 })).toThrow()
+      expect(left.notes()).toEqual([initial])
+    },
+  )
+
+  it('round-trips emoji, multiple scripts and decomposed characters exactly', () => {
+    const { left, right } = pair()
+    const text = 'नमस्ते 🧑🏽‍💻 你好 cafe\u0301'
+    right.apply(left.patch(initial.id, { text }))
+    expect(right.notes()).toEqual([{ ...initial, text }])
+  })
+
+  it('tracks a cursor and selected text around remote changes', () => {
+    const { left, right } = pair()
+    const cursor = left.anchorSelection(initial.id, 1, 1)
+    const selected = left.anchorSelection(initial.id, 1, 3)
+    left.apply(right.patch(initial.id, { text: 'new A🍋B' }))
+    left.apply(right.patch(initial.id, { text: 'new A🍋B!' }))
+    expect(cursor()).toEqual({ start: 5, end: 5 })
+    expect(selected()).toEqual({ start: 5, end: 7 })
   })
 })

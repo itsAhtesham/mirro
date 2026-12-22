@@ -9,15 +9,27 @@ import {
 } from '@mirro/database'
 import { createHash } from 'node:crypto'
 
+export type Listener = (data: Buffer | 'BOARD_EDIT_DENIED' | 'SYNC_UNAVAILABLE') => void
+
 type Edit =
   | { kind: 'socket'; generation: number; data: Buffer }
   | { kind: 'create'; note: Note }
   | { kind: 'patch'; id: string; changes: Patch }
 
-function keyFor(edit: Edit) {
+function fingerprintEdit(edit: Edit) {
   return createHash('sha256')
     .update(edit.kind === 'socket' ? edit.data : JSON.stringify(edit))
     .digest('hex')
+}
+
+// Before UUID normalization the original Yjs key was also part of the REST digest.
+function matchesLegacyKey(board: Board, edit: Edit, key: string) {
+  if (edit.kind === 'socket') return false
+  const id = board.storedId(edit.kind === 'create' ? edit.note.id : edit.id)
+  if (!id || id === id.toLowerCase()) return false
+  const original =
+    edit.kind === 'create' ? { ...edit, note: { ...edit.note, id } } : { ...edit, id }
+  return fingerprintEdit(original) === key
 }
 
 export async function openWriter(db: Database, boardId: string) {
@@ -50,7 +62,6 @@ export async function openWriter(db: Database, boardId: string) {
     return role === 'editor' || role === 'owner'
   }
 
-  type Listener = (data: Buffer | null) => void
   const listeners = new Map<Listener, string>()
   async function broadcast(payload: Buffer) {
     await Promise.all(
@@ -58,9 +69,13 @@ export async function openWriter(db: Database, boardId: string) {
         try {
           await access(actor)
           send(payload)
-        } catch {
+        } catch (error) {
           listeners.delete(send)
-          send(null)
+          send(
+            error instanceof StorageError && error.code === 'BOARD_EDIT_DENIED'
+              ? 'BOARD_EDIT_DENIED'
+              : 'SYNC_UNAVAILABLE',
+          )
         }
       }),
     )
@@ -92,10 +107,14 @@ export async function openWriter(db: Database, boardId: string) {
         if (!(await access(actorId))) throw new StorageError('BOARD_EDIT_DENIED')
         if (edit.kind === 'socket' && edit.generation !== generation)
           throw new StorageError('STALE_BOARD_REVISION')
-        const requestKey = keyFor(edit)
+        const requestKey = fingerprintEdit(edit)
         const prior = receipts.get(operationId)
         if (prior) {
-          if (prior.actorId !== actorId || prior.kind !== edit.kind || prior.key !== requestKey) {
+          if (
+            prior.actorId !== actorId ||
+            prior.kind !== edit.kind ||
+            (prior.key !== requestKey && !matchesLegacyKey(live, edit, prior.key))
+          ) {
             throw new StorageError('DUPLICATE_OPERATION')
           }
           return
@@ -113,7 +132,7 @@ export async function openWriter(db: Database, boardId: string) {
         } else {
           staged = new Board()
           staged.apply(live.snapshot())
-          if (edit.kind === 'patch' && !staged.notes().some((note) => note.id === edit.id))
+          if (edit.kind === 'patch' && !staged.storedId(edit.id))
             throw new Rejected(404, 'OBJECT_NOT_FOUND')
           payload = Buffer.from(
             edit.kind === 'create' ? staged.create(edit.note) : staged.patch(edit.id, edit.changes),

@@ -32,6 +32,8 @@ Complete [local storage setup](#optional-local-storage) below, including migrati
 2. Click **Sticky note** as owner. Drag its top edge or focus the handle and use arrow keys. Type in the same note as editor.
 3. Take the editor offline, edit the existing note in both windows and reconnect. Wait for **Live** before closing or refreshing. Pending edits exist only in the open tab. Creating notes requires a connection.
 
+If creation is unconfirmed, choose **Retry note** in the same tab. Mirro reuses the original request even if the note already appeared. Concurrent edits can take a note beyond the 4,096-unit input limit. Both edits remain visible. Shorten the note to resume typing.
+
 Run `pnpm test:board` with Docker Compose and Google Chrome installed for the [isolated browser test](docs/TESTING.md#board-integration). It creates its own database and needs no local credentials.
 
 ### Checks

@@ -1,4 +1,17 @@
-import { Board, serverMessage, session, type Note, type Patch, type Role } from '@mirro/crdt'
+import {
+  Board,
+  InvalidPatch,
+  serverMessage,
+  session,
+  type Note,
+  type Patch,
+  type Role,
+} from '@mirro/crdt'
+import { createRequest, isTemporary, requestTimeoutMs, submitCreation } from './requests.js'
+
+export function reconnectDelay(attempt: number) {
+  return Math.min(500 * 2 ** attempt, 10000)
+}
 
 export interface View {
   notes: Note[]
@@ -17,7 +30,10 @@ export class BoardClient {
   private notes: Note[] = []
   private version = 0
   private generation = 0
-  private retry = 0
+  private reconnectTimer = 0
+  private attempts = 0
+  private creation: ReturnType<typeof createRequest> | undefined
+  beforeRemoteEdit: ((anchor: Board['anchorSelection']) => void) | null = null
   private editable = false
   private connected = false
   private rejected = false
@@ -29,19 +45,25 @@ export class BoardClient {
     private readonly render: (view: View) => void,
   ) {}
 
+  private status(): View['status'] {
+    if (this.rejected) return 'Rejected'
+    if (!this.connected) return this.generation ? 'Offline' : 'Connecting'
+    return this.pending.size ? 'Saving' : 'Live'
+  }
+
   private publish() {
-    const pending = this.pending.size
-    const status = this.rejected
-      ? 'Rejected'
-      : this.connected
-        ? pending
-          ? 'Saving'
-          : 'Live'
-        : this.generation
-          ? 'Offline'
-          : 'Connecting'
-    if (!this.rejected) this.notes = this.doc.notes()
-    this.render({ notes: this.notes, editable: this.editable, status, pending })
+    this.render({
+      notes: this.notes,
+      editable: this.editable,
+      status: this.status(),
+      pending: this.pending.size,
+    })
+  }
+
+  private apply(data: string) {
+    this.beforeRemoteEdit?.(this.doc.anchorSelection.bind(this.doc))
+    this.doc.apply(decode(data))
+    this.notes = this.doc.notes()
   }
 
   private reject() {
@@ -55,7 +77,12 @@ export class BoardClient {
     if (version !== this.version) return
     this.connected = false
     this.publish()
-    if (navigator.onLine) this.retry = window.setTimeout(() => void this.connect(), 750)
+    if (navigator.onLine) {
+      this.reconnectTimer = window.setTimeout(
+        () => void this.connect(),
+        reconnectDelay(this.attempts++),
+      )
+    }
   }
 
   offline() {
@@ -66,15 +93,18 @@ export class BoardClient {
 
   async connect() {
     if (this.rejected || !navigator.onLine) return
-    clearTimeout(this.retry)
+    clearTimeout(this.reconnectTimer)
     const version = ++this.version
     try {
       const response = await fetch('/api/demo/session', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify(this.role),
+        signal: AbortSignal.timeout(requestTimeoutMs),
       })
-      if (!response.ok) throw new Error('Session unavailable')
+      if (version !== this.version) return
+      if (isTemporary(response.status)) return this.reconnect(version)
+      if (!response.ok) return this.reject()
       const credentials = session.parse(await response.json())
       if (version !== this.version) return
       this.token = credentials.token
@@ -83,7 +113,11 @@ export class BoardClient {
       const socket = new WebSocket(`${protocol}://${location.host}/sync/${this.board}`)
       this.socket = socket
       socket.onopen = () => socket.send(JSON.stringify({ kind: 'join', token: this.token }))
-      socket.onclose = () => this.reconnect(version)
+      socket.onclose = (event) => {
+        if (version !== this.version) return
+        if (event.code === 1008) return this.reject()
+        this.reconnect(version)
+      }
       socket.onmessage = (event) => {
         if (version !== this.version) return
         try {
@@ -94,17 +128,20 @@ export class BoardClient {
               this.generation = message.generation
               this.editable = message.editable
               if (!this.editable && this.pending.size) return this.reject()
-              this.doc.apply(decode(message.data))
+              this.apply(message.data)
               this.connected = true
+              if (!this.pending.size) this.attempts = 0
               for (const frame of this.pending.values()) socket.send(frame)
               break
             case 'update':
-              this.doc.apply(decode(message.data))
+              this.apply(message.data)
               break
             case 'ack':
               this.pending.delete(message.id)
+              this.attempts = 0
               break
             case 'error':
+              if (message.code === 'SYNC_UNAVAILABLE') return socket.close()
               return this.reject()
           }
           this.publish()
@@ -119,7 +156,7 @@ export class BoardClient {
 
   stop() {
     this.version++
-    clearTimeout(this.retry)
+    clearTimeout(this.reconnectTimer)
     this.socket?.close()
   }
 
@@ -128,7 +165,9 @@ export class BoardClient {
     let data: string
     try {
       data = encode(this.doc.patch(id, changes))
-    } catch {
+      this.notes = this.doc.notes()
+    } catch (error) {
+      if (error instanceof InvalidPatch) return error.message
       this.reject()
       return
     }
@@ -141,24 +180,9 @@ export class BoardClient {
 
   async add() {
     if (!this.connected || !this.editable) return
-    const count = this.doc.notes().length
-    const offset = count % 3
-    const response = await fetch(`/api/boards/${this.board}/objects`, {
-      method: 'POST',
-      headers: {
-        'content-type': 'application/json',
-        authorization: 'Bearer ' + this.token,
-        'idempotency-key': crypto.randomUUID(),
-      },
-      body: JSON.stringify({
-        type: 'sticky',
-        x: offset === 0 ? 0 : offset === 1 ? 260 : -260,
-        y: Math.floor(count / 3) * 42,
-        w: 232,
-        h: 204,
-        text: '',
-      }),
-    })
-    if (!response.ok) throw new Error('Could not add a note')
+    this.creation ??= createRequest(this.notes.length)
+    const outcome = await submitCreation(this.board, this.token, this.creation)
+    if (outcome !== 'retry') this.creation = undefined
+    return outcome
   }
 }

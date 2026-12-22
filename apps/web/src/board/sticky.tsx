@@ -1,13 +1,35 @@
-import { useRef, useState } from 'react'
-import type { Note, Patch } from '@mirro/crdt'
+import { useLayoutEffect, useRef, useState } from 'react'
+import type { BoardClient } from './client.js'
+import { textLimit, type Board, type Note, type Patch } from '@mirro/crdt'
 
 interface Props {
   note: Note
   editable: boolean
-  change: (changes: Patch) => void
+  watchSelection: (capture: BoardClient['beforeRemoteEdit']) => void
+  change: (changes: Patch) => string | undefined
 }
 
-export function Sticky({ note, editable, change }: Props) {
+export function Sticky({ note, editable, change, watchSelection }: Props) {
+  const [inputError, setInputError] = useState<string>()
+  const editor = useRef<HTMLTextAreaElement>(null)
+  const selection = useRef<ReturnType<Board['anchorSelection']> | null>(null)
+  const direction = useRef<HTMLTextAreaElement['selectionDirection']>('none')
+  function remember(anchor: Board['anchorSelection']) {
+    const input = editor.current
+    // Several frames can arrive before React renders the first one.
+    if (!input || selection.current) return
+    selection.current = anchor(note.id, input.selectionStart, input.selectionEnd)
+    direction.current = input.selectionDirection
+  }
+
+  useLayoutEffect(() => {
+    const input = editor.current
+    const range = selection.current?.()
+    selection.current = null
+    if (!input || document.activeElement !== input) return
+    if (range) input.setSelectionRange(range.start, range.end, direction.current)
+  }, [note])
+
   const drag = useRef<{ x: number; y: number } | null>(null)
   const [preview, setPreview] = useState<{ x: number; y: number } | null>(null)
   const { x, y } = preview ?? note
@@ -70,11 +92,18 @@ export function Sticky({ note, editable, change }: Props) {
       <textarea
         aria-label="Sticky note"
         placeholder="Write an idea…"
-        maxLength={4096}
+        ref={editor}
+        maxLength={textLimit}
+        onFocus={() => watchSelection(remember)}
+        onBlur={() => watchSelection(null)}
         readOnly={!editable}
         value={note.text}
-        onChange={(event) => change({ text: event.target.value })}
+        onChange={(event) => setInputError(change({ text: event.currentTarget.value }))}
       />
+      {inputError && <small role="alert">{inputError}</small>}
+      {!inputError && editable && note.text.length > textLimit && (
+        <small>Merged text exceeds {textLimit}. Shorten it to keep typing.</small>
+      )}
     </article>
   )
 }

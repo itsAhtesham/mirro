@@ -11,9 +11,15 @@ We chose a small [ws adapter](../apps/sync/src/sockets.ts) so the [writer](../ap
 1. Check the actor's role, generation for socket edits and any previous receipt. Create notes through REST. Socket edits may change existing notes.
 2. Apply the proposed change to a copy. Reject incomplete updates, foreign roots, replaced objects or text, formatting and invalid field values.
 3. Append the update in PostgreSQL with the expected head, generation and writer fence. The transaction rechecks membership. Only after commit does the writer replace the live document, broadcast to current members and acknowledge the sender.
-4. On reconnect the [browser](../apps/web/src/board/client.ts) merges the full server state and resends unacknowledged edits in order. A rejection stops replay. Copy unsaved text before leaving the tab.
+4. On reconnect the [browser](../apps/web/src/board/client.ts) merges the full server state and resends unacknowledged edits in order. Temporary failures trigger retries after 0.5, 1, 2, 4, 8 and then 10 seconds. Permission denial or a changed generation stops replay. Copy unsaved text before leaving the tab.
 
 Copying the document on every edit and replaying the entire log at startup keeps the validation boundary easy to inspect. Measure both costs before scaling. The sections below describe the proposed extension to more tools, persistent caches, snapshots and undo.
+
+## Phase 3.1 editing rules
+
+The local demo limits direct input to 4,096 UTF-16 code units. This is a project choice. Two people can start at 4,095 and independently add one unit each. The [board](../packages/crdt/src/board.ts) preserves all 4,097 units. A socket edit may insert up to 4,096 units. The editor allows an over-limit note to shrink gradually while other notes remain editable. There is no hard length cap on merged state.
+
+The focused [textarea](../apps/web/src/board/sticky.tsx) records both selection endpoints as Yjs relative positions immediately before a remote update. React restores them against the updated text before painting. No cursor data enters the board log.
 
 ## Document shape
 

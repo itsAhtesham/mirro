@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import type { FastifyInstance } from 'fastify'
-import { noteInput, notePatch, operationId, role } from '@mirro/crdt'
+import { noteInput, notePatch, objectId, operationId, role } from '@mirro/crdt'
 import { fixture, type Database } from '@mirro/database'
 import { openWriter } from './writer.js'
 import { sockets } from './sockets.js'
@@ -45,10 +45,12 @@ export async function installDemo(app: FastifyInstance, db: Database) {
   app.patch<{ Params: { id: string } }>(objects + '/:id', async (req) => {
     const actor = auth(req.headers.authorization)
     const id = operation(req.headers['idempotency-key'])
+    const target = objectId.safeParse(req.params.id)
+    if (!target.success) throw new Rejected(400, 'INVALID_ID')
     const changes = notePatch.safeParse(req.body)
     if (!changes.success) throw new Rejected(400, 'INVALID_PATCH')
-    await writer.write(actor, id, { kind: 'patch', id: req.params.id, changes: changes.data })
-    return { id: req.params.id }
+    await writer.write(actor, id, { kind: 'patch', id: target.data, changes: changes.data })
+    return { id: target.data }
   })
   sockets(app, writer, `/sync/${boardId}`, identify)
 }
