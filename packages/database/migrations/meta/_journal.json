@@ -8,6 +8,13 @@
       "when": 1797969725044,
       "tag": "0000_initial_storage",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1797970577279,
+      "tag": "0001_canonical_email",
+      "breakpoints": true
     }
   ]
 }

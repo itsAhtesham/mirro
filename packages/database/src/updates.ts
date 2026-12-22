@@ -1,5 +1,6 @@
 import { and, eq } from 'drizzle-orm'
 import type { Database } from './client.js'
+import { StorageError } from './errors.js'
 import { boardMembers, boards, boardUpdates } from './schema.js'
 
 type PendingUpdate = Omit<typeof boardUpdates.$inferInsert, 'sequence' | 'createdAt'> & {
@@ -25,18 +26,30 @@ export function appendBoardUpdate(db: Database, pending: PendingUpdate) {
       .for('update')
 
     if (!current || (current.role !== 'owner' && current.role !== 'editor')) {
-      throw new Error('Board edit denied')
+      throw new StorageError('BOARD_EDIT_DENIED')
     }
-    if (
-      current.head !== expectedHead ||
-      current.generation !== update.generation ||
-      current.fence !== writerFence
-    ) {
-      throw new Error('Stale board revision')
+    if (current.generation !== update.generation || current.fence !== writerFence) {
+      throw new StorageError('STALE_BOARD_REVISION')
+    }
+    if (current.head !== expectedHead) {
+      // A retry of a committed operation still carries the old head.
+      const existing = await tx.query.boardUpdates.findFirst({
+        columns: { sequence: true },
+        where: and(
+          eq(boardUpdates.boardId, update.boardId),
+          eq(boardUpdates.operationId, update.operationId),
+        ),
+      })
+      throw new StorageError(existing ? 'DUPLICATE_OPERATION' : 'STALE_BOARD_REVISION')
     }
 
     const sequence = current.head + 1
-    await tx.insert(boardUpdates).values({ ...update, sequence })
+    const [inserted] = await tx
+      .insert(boardUpdates)
+      .values({ ...update, sequence })
+      .onConflictDoNothing({ target: [boardUpdates.boardId, boardUpdates.operationId] })
+      .returning({ sequence: boardUpdates.sequence })
+    if (!inserted) throw new StorageError('DUPLICATE_OPERATION')
     await tx.update(boards).set({ head: sequence }).where(eq(boards.id, update.boardId))
     return sequence
   })

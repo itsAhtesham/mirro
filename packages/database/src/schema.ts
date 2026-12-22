@@ -30,7 +30,12 @@ export const users = pgTable(
     createdAt: createdAt(),
   },
   (t) => [
-    check('normalized_email', sql`${t.email} <> '' AND ${t.email} = lower(btrim(${t.email}))`),
+    // Match ECMAScript whitespace explicitly across PostgreSQL locales.
+    check(
+      'canonical_email',
+      sql`${t.email} <> '' AND ${t.email} = lower(${t.email})
+      AND ${t.email} !~ U&'[\\0009-\\000D\\0020\\00A0\\1680\\2000-\\200A\\2028\\2029\\202F\\205F\\3000\\FEFF]'`,
+    ),
   ],
 )
 

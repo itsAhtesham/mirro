@@ -11,7 +11,8 @@ Use this table to choose a phase. Each phase links to its checkboxes and accepta
 | [0 · Planning](TASKS.md#phase-0-planning) | Dec 22 | None | The brief, scoring, service design and delivery sequence are documented. |
 | [1 · Project setup](TASKS.md#phase-1-project-setup) | Dec 22 | 0 | A clean checkout builds all four apps and passes strict TypeScript and CI checks. |
 | [2 · Database](TASKS.md#phase-2-database) | Dec 22 | 1 | Fresh migrations and seed data work. PostgreSQL survives restart and Redis accepts a test job. |
-| [3 · CRDT foundation](TASKS.md#phase-3-crdt-foundation) | Dec 22 | 2 | Two browsers and REST agree after concurrent edits, reconnect and restart. A denied write changes nothing. |
+| [2.1 · Storage hardening](TASKS.md#phase-21-storage-hardening) | Dec 23 | 2 | Regression tests cover configuration, safe seeding, concurrent revocation, email normalization and typed storage failures. |
+| [3 · CRDT foundation](TASKS.md#phase-3-crdt-foundation) | Dec 23 | 2.1 | Two browsers and REST agree after concurrent edits, reconnect and restart. A denied write changes nothing. |
 | [4 · Authentication](TASKS.md#phase-4-authentication) | Dec 23 | 2 | A valid session opens both transports. Revoked credentials fail on HTTP and WebSocket. |
 | [5 · Workspaces](TASKS.md#phase-5-workspaces) | Dec 23 | 3, 4 | Workspace and board membership, share links and all four roles work on the server. |
 | [6 · Canvas engine](TASKS.md#phase-6-canvas-engine) | Dec 23 | 3, 5 | Pan, zoom, selection, movement and resizing preserve board coordinates and access rules. |
@@ -28,9 +29,11 @@ Use this table to choose a phase. Each phase links to its checkboxes and accepta
 ## How to run a phase
 
 1. Read [progress](PROGRESS.md), check dependencies and identify the first unchecked task. Use the [architecture](docs/ARCHITECTURE.md) and [coding conventions](AGENTS.md) to choose module boundaries.
-2. Implement in small, testable steps. Run formatting, linting, strict type checks, build and relevant tests. Review access checks, module boundaries and regressions. Add a regression test for each corrected failure.
-3. Compare results with the [verification plan](docs/TESTING.md) and the original brief. For collaboration, compare independent clients after reconnect. Fix critical regressions before marking a phase complete.
-4. Check off only verified tasks. Record the phase, revision, environment, commands, results and remaining issues in [progress](PROGRESS.md). Label local and deployed evidence separately. Update [walkthrough notes](docs/WALKTHROUGH.md) with the code path and trade-offs while they are fresh.
+2. Implement in small, testable steps. Run formatting, linting, strict type checks, build and relevant tests.
+3. **Review the phase diff.** Check permissions, configuration, data integrity, concurrent operations, error handling and module boundaries. Record each finding with its severity and a reproducible example.
+4. **Resolve findings and retest.** Add a regression check for each corrected failure. Rerun affected tests and the full workspace checks. Document the reason and follow-up phase for any deferred issue. Resolve critical regressions before advancing.
+5. Compare results with the [verification plan](docs/TESTING.md) and the original brief. For collaboration, compare independent clients after reconnect.
+6. Check off only verified tasks. Record the phase, revision, environment, commands, results and remaining issues in [progress](PROGRESS.md). Label local and deployed evidence separately. Update [walkthrough notes](docs/WALKTHROUGH.md) with the code path and trade-offs while they are fresh.
 
 ## Schedule and risk
 

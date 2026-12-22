@@ -1,10 +1,23 @@
+import { verifyRevocation } from './revocation.js'
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 import { DatabaseError } from 'pg'
 import { eq } from 'drizzle-orm'
-import { appendBoardUpdate, connectDatabase, schema, type Database } from '../src/index.js'
+import {
+  appendBoardUpdate,
+  connectDatabase,
+  schema,
+  normalizeEmail,
+  StorageError,
+  type StorageErrorCode,
+  type Database,
+} from '../src/index.js'
 
 const { users, workspaces, workspaceMembers, boards, boardMembers, boardUpdates } = schema
+
+function storageFailure(code: StorageErrorCode) {
+  return (error: unknown) => error instanceof StorageError && error.code === code
+}
 
 function uniqueViolation(constraint: string) {
   return (error: unknown) =>
@@ -12,6 +25,36 @@ function uniqueViolation(constraint: string) {
     error.cause instanceof DatabaseError &&
     error.cause.code === '23505' &&
     error.cause.constraint === constraint
+}
+
+async function verifyEmails(db: Database) {
+  const insert = (email: string) =>
+    db.insert(users).values({ email, displayName: 'Email test' }).execute()
+  for (const value of [
+    '',
+    ' ',
+    '\t',
+    '\r\n',
+    '\u00a0',
+    '\u2003',
+    '\ufeff',
+    '\tuser@example.com',
+    'u ser@example.com',
+    'USER@example.com',
+  ]) {
+    await assert.rejects(
+      insert(value),
+      (error: unknown) =>
+        error instanceof Error &&
+        error.cause instanceof DatabaseError &&
+        error.cause.code === '23514' &&
+        error.cause.constraint === 'canonical_email',
+    )
+  }
+  await assert.rejects(
+    insert(normalizeEmail('\tOWNER.1@Mirro.invalid\n')),
+    uniqueViolation('users_email_unique'),
+  )
 }
 
 async function verifyFixtures(db: Database) {
@@ -57,6 +100,7 @@ export async function exerciseDatabase(url: string) {
   const { db, close } = connectDatabase(url)
   try {
     const { owner, grants } = await verifyFixtures(db)
+    await verifyEmails(db)
     const update = {
       boardId: owner.boardId,
       actorId: owner.userId,
@@ -72,19 +116,30 @@ export async function exerciseDatabase(url: string) {
     )) {
       await assert.rejects(
         appendBoardUpdate(db, { ...update, actorId: member.userId }),
-        /Board edit denied/,
+        storageFailure('BOARD_EDIT_DENIED'),
       )
     }
     for (const stale of [{ generation: 2 }, { writerFence: 1 }, { expectedHead: 1 }]) {
-      await assert.rejects(appendBoardUpdate(db, { ...update, ...stale }), /Stale board revision/)
+      await assert.rejects(
+        appendBoardUpdate(db, { ...update, ...stale }),
+        storageFailure('STALE_BOARD_REVISION'),
+      )
     }
     assert.equal(await appendBoardUpdate(db, update), 1)
     await assert.rejects(
       appendBoardUpdate(db, { ...update, expectedHead: 1 }),
-      uniqueViolation('board_operation'),
+      storageFailure('DUPLICATE_OPERATION'),
     )
+    await assert.rejects(appendBoardUpdate(db, update), storageFailure('DUPLICATE_OPERATION'))
     const [first] = await db.select().from(boardUpdates)
     assert.ok(first)
+    await assert.rejects(
+      db
+        .insert(boardUpdates)
+        .values({ ...first, sequence: 2 })
+        .execute(),
+      uniqueViolation('board_operation'),
+    )
     await assert.rejects(
       db
         .insert(boardUpdates)
@@ -112,10 +167,7 @@ export async function exerciseDatabase(url: string) {
     assert.equal(writes.filter((w) => w.status === 'fulfilled' && w.value === 2).length, 1)
     assert.ok(
       writes.some(
-        (w) =>
-          w.status === 'rejected' &&
-          w.reason instanceof Error &&
-          w.reason.message === 'Stale board revision',
+        (w) => w.status === 'rejected' && storageFailure('STALE_BOARD_REVISION')(w.reason),
       ),
     )
     return update
@@ -139,6 +191,7 @@ export async function verifyRecovery(
     assert.deepEqual(log[0]?.payload, original.payload)
     const [board] = await db.select().from(boards).where(eq(boards.id, original.boardId))
     assert.equal(board?.head, 2)
+    await verifyRevocation(db, original.boardId)
   } finally {
     await close()
   }

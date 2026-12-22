@@ -8,6 +8,8 @@ Start with the root `package.json`. The development script builds shared package
 
 Trace [appendBoardUpdate](../packages/database/src/updates.ts) with two writers that both read revision 1. PostgreSQL locks the board and membership rows. The winner commits sequence 2 and updates the head in the same transaction. The waiting writer sees head 2 and must restage its edit. The [storage test](../packages/database/test/storage.ts) verifies this ordering. Merging the edits themselves belongs to the CRDT layer.
 
+For a role change, show the [revocation test](../packages/database/test/revocation.ts). When the downgrade holds the membership lock first, the waiting writer reads the committed viewer role and returns `BOARD_EDIT_DENIED`. When the authorized append holds the lock first, its edit commits before the downgrade. Later edits fail. The test observes PostgreSQL lock waits in both directions.
+
 ## Suggested rehearsal
 
 | Minutes | Demonstration |

@@ -6,10 +6,10 @@
 
 Run `pnpm test:storage` separately from `pnpm check`. The [integration test](../tests/storage.integration.ts) uses a unique Compose project, generated credentials and dynamically assigned loopback ports. CI runs the same command.
 
-1. Apply the initial migration twice to an empty PostgreSQL instance and seed twice. Verify the two boards have disjoint memberships and exactly four roles each.
-2. Check duplicate memberships, unauthorized writers, stale revisions and duplicate updates. Verify failed writes leave the head unchanged.
+1. Build a temporary environment file from the single-quoted password template with a literal dollar sign. Use it for Compose and verify Node can authenticate. Run migrations twice on a fresh database and seed twice. Verify disjoint memberships, all four roles and canonical email constraints.
+2. Check duplicate memberships, unauthorized writers, stale revisions and duplicate updates. Assert stable storage codes and verify failed writes leave the head unchanged.
 3. Race two authorized writes at one revision. Expect one commit and one stale revision error.
-4. Enqueue a BullMQ job and replace both containers with their volumes retained. Verify the original bytes and head, then consume the job and check its result. The test removes its own volumes in cleanup.
+4. Enqueue a BullMQ job and replace both containers with their volumes retained. Verify the original bytes and head. Race a downgrade and an append in both orders using [observed lock waits](../packages/database/test/revocation.ts). Then consume the job and check its result. The test removes its own volumes in cleanup.
 
 ## Evaluation contract
 

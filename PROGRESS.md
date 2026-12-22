@@ -1,6 +1,6 @@
 # Project status
 
-**23 December 2026 · Phase 2 storage verified locally.** PostgreSQL migrations, fixtures, the update log and a Redis queue test are in place. The web preview and service health endpoints remain unchanged. Board editing, CRDT sync, deployment and live evaluation are pending.
+**23 December 2026 · Phase 2.1 verified locally.** All five storage review findings have regression coverage. The web preview and service health endpoints remain unchanged. Board editing, CRDT sync, deployment and live evaluation are pending.
 
 ## Documentation review
 
@@ -48,6 +48,16 @@ Storage changes following `9fead01` were checked against temporary Compose proje
 - Replacing the containers preserved the original bytes, operation ID, head and queued job. The test worker consumed the original job and stored the expected response.
 - Initial failures were in the tests. The constraint assertion now checks the PostgreSQL error code and constraint name. A timeout waiting for a queue notification led to registering completion listeners before starting the worker and checking the saved result afterward.
 - CI includes the storage test. No Git remote is configured, so a hosted run and the public repository eligibility check remain pending. Hosting and model provider selection are also open.
+
+## Phase 2.1 review and verification · 23 December 2026
+
+Reviewed the storage changes following `dd1a3d1`. A clean staged export on Node 22.18.0 passed the frozen offline install, `pnpm check` and `pnpm test:storage`. Local Vitest ran 41 tests. The Docker integration passed on both Node 20 and 22. Drizzle generation reported no schema drift. Hosted CI remains pending.
+
+- **P2 · Password parsing.** Reproduced unquoted dollar expansion. Compose initialized PostgreSQL with a single-quoted test password and Node authenticated with the literal value.
+- **P2 · Seeding.** The CLI refused a simulated remote target and refused production even with the opt-in flag. Unit tests cover local hosts, query overrides and explicit development access. No remote database was used.
+- **P2 · Permission changes.** The lock tests observed two overlapping transactions. A downgrade committed first left the board at revision 2. In the reverse order the authorized edit committed revision 3, then later writes failed.
+- **P3 · Email keys.** The new migration and TypeScript helper reject invalid whitespace and prevent normalized duplicates. Existing databases with invalid rows require review before applying the migration.
+- **P3 · Storage errors.** Tests assert typed denial, stale revision and duplicate operation codes, including a retry with an old head. Phase 3 still needs to verify actor and payload for idempotent success.
 
 ## Next session
 

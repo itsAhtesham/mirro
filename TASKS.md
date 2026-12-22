@@ -43,9 +43,21 @@ Check a task only after verifying it. Finish a phase when its acceptance criteri
 
 **Acceptance criteria** — Run migrations on an empty database, seed twice without duplicates, reject a duplicate update and verify the original data after restart. Record the queue round trip. See [storage design](docs/DATABASE.md).
 
-## Phase 3 CRDT foundation
+## Phase 2.1 Storage hardening
 
 **Depends on** [Phase 2](#phase-2-database).
+
+- [x] Verify single-quoted passwords containing dollar signs in Compose and Node.js.
+- [x] Restrict development seeds by target and environment. Keep migrations independent.
+- [x] Exercise both lock orderings when a permission downgrade overlaps an append.
+- [x] Normalize email keys and enforce whitespace and uniqueness checks through a new migration.
+- [x] Expose stable storage error codes and cover duplicate retries with current and stale heads.
+
+**Acceptance criteria** — Run the workspace suite and disposable storage test. Confirm that a downgrade committed first blocks a pending edit without advancing the board head.
+
+## Phase 3 CRDT foundation
+
+**Depends on** [Phase 2.1](#phase-21-storage-hardening).
 
 - [ ] Define a shared Yjs board model with stable object IDs, independent geometry fields and collaborative text.
 - [ ] Build a minimal sticky-note editor and a REST caller using the same board writer.

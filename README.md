@@ -32,7 +32,9 @@ Run `pnpm check` for formatting, linting, dependency rules, the production build
 
 For a disposable test, run `pnpm test:storage` with Docker Compose available. It uses a fresh database, replaces both containers to verify persistence and removes its own volumes afterward. No local credentials are required.
 
-For persistent development data, set a unique local `POSTGRES_PASSWORD` in the ignored root `.env` file. Leave `DATABASE_URL` unset or empty in both your shell and the file. An explicit URL takes precedence over the local database for both migrations and seeding.
+For persistent development data, copy `.env.example` to the ignored root `.env` file and set a unique local password. Keep the single quotes so Docker Compose and Node.js read dollar signs literally. For example, `POSTGRES_PASSWORD='demo$MIRRO_UNSET_EXAMPLE'` preserves the whole value. Replace the example before starting PostgreSQL.
+
+Leave `DATABASE_URL` unset or empty in both your shell and the file for local Compose. An explicit URL takes precedence. Check the target before migrating, since migrations can run against remote databases.
 
 ```sh
 pnpm infra:up
@@ -40,7 +42,9 @@ pnpm db:migrate
 pnpm db:seed
 ```
 
-The default loopback ports are 55432 for PostgreSQL and 56379 for Redis. The database and username are both `mirro`. Seeding creates two separate demo workspaces with one board and four passwordless fixture accounts each. Use it only on development data. Run `pnpm infra:down` to stop services and retain the named volumes. See the [storage guide](docs/DATABASE.md) for the migration workflow.
+The default loopback ports are 55432 for PostgreSQL and 56379 for Redis. The database and username are both `mirro`. Seeding creates two separate demo workspaces with one board and four passwordless fixture accounts each. Run `pnpm infra:down` to stop services and retain the named volumes. See the [storage guide](docs/DATABASE.md) for the migration workflow.
+
+Seeding accepts `localhost`, `127.0.0.1` and `[::1]` by default. For an intentional remote development seed, verify the target in `DATABASE_URL` and run `NODE_ENV=development pnpm db:seed --allow-remote`. Seeding rejects host overrides in URL query parameters and always refuses `NODE_ENV=production`. Check local tunnels separately because a loopback address can forward to another machine.
 
 ## What the project will demonstrate
 

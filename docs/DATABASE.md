@@ -8,6 +8,20 @@ The [append transaction](../packages/database/src/updates.ts) locks the board an
 
 The caller must authenticate the actor and validate the update. The storage test uses opaque bytes. Phase 3 will connect Yjs and handle retries. Durable operation receipts must be in place before compaction removes old updates.
 
+## Phase 2.1 storage rules
+
+Use [normalizeEmail](../packages/database/src/email.ts) for registration and account lookup. The project treats addresses as case-insensitive, trims surrounding whitespace and rejects empty keys or remaining whitespace. Address syntax and ownership verification belong to authentication. The [second migration](../packages/database/migrations/0001_canonical_email.sql) validates existing records against the stronger constraint. Resolve any invalid legacy rows or conflicting account identities before retrying a failed migration. The migration never merges accounts automatically.
+
+Callers can match [StorageError](../packages/database/src/errors.ts) by code.
+
+| Code | Writer behaviour |
+| --- | --- |
+| `BOARD_EDIT_DENIED` | Stop. Recheck current access before offering any retry. |
+| `STALE_BOARD_REVISION` | Reload the generation, head and writer fence before staging the change again. |
+| `DUPLICATE_OPERATION` | The operation ID already exists on this board. Verify actor and input against a durable receipt before treating a retry as successful. |
+
+Authorization is checked before operation lookup. Generation and writer ownership checks take priority over retry detection. Unexpected database errors propagate to the caller.
+
 ## Planned storage model
 
 The remaining tables and workflows below describe the target design. The brief requires snapshots, incremental updates, compaction and restorable history. Table names and retention policies are design choices.

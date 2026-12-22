@@ -28,10 +28,36 @@ export function databaseUrl(env: NodeJS.ProcessEnv): string {
   return url.href
 }
 
-export async function runCommand(action: (db: Database) => Promise<void>) {
+export function seedDatabaseUrl(env: NodeJS.ProcessEnv, args: readonly string[]): string {
+  const mode = env.NODE_ENV?.trim().toLowerCase()
+  if (mode === 'production') throw new Error('Development fixtures are disabled in production')
+
+  const connectionString = databaseUrl(env)
+  const target = new URL(connectionString)
+  // node-postgres accepts connection overrides in the query string.
+  for (const key of target.searchParams.keys()) {
+    if (['host', 'hostaddr', 'connectionstring'].includes(key.toLowerCase())) {
+      throw new Error('Seeding rejects host overrides in the URL query string')
+    }
+  }
+  const local = ['localhost', '127.0.0.1', '[::1]'].includes(target.hostname.toLowerCase())
+  if (!local && !(mode === 'development' && args.includes('--allow-remote'))) {
+    throw new Error('Remote seeding requires NODE_ENV=development and --allow-remote')
+  }
+  return connectionString
+}
+
+export async function runCommand(
+  command: 'migrate' | 'seed',
+  action: (db: Database) => Promise<void>,
+) {
   const file = new URL('../../../.env', import.meta.url)
   if (existsSync(file)) loadEnvFile(file)
-  const connection = connectDatabase(databaseUrl(process.env))
+  const url =
+    command === 'seed'
+      ? seedDatabaseUrl(process.env, process.argv.slice(2))
+      : databaseUrl(process.env)
+  const connection = connectDatabase(url)
   try {
     await action(connection.db)
   } finally {

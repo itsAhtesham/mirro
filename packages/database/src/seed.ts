@@ -1,9 +1,8 @@
+import { normalizeEmail } from './email.js'
 import { runCommand } from './cli.js'
 import { boardMembers, boardRole, boards, users, workspaceMembers, workspaces } from './schema.js'
 
-await runCommand(async (db) => {
-  if (process.env.NODE_ENV === 'production')
-    throw new Error('Development fixtures are disabled in production')
+await runCommand('seed', async (db) => {
   await db.transaction(async (tx) => {
     for (const team of [1, 2]) {
       // Stable fixture IDs allow repeat runs without resetting roles, edits or titles.
@@ -22,7 +21,7 @@ await runCommand(async (db) => {
         .values(
           members.map(({ userId, role }) => ({
             id: userId,
-            email: `${role}.${team}@mirro.invalid`,
+            email: normalizeEmail(`${role}.${team}@mirro.invalid`),
             displayName: `Team ${team} ${role}`,
           })),
         )
