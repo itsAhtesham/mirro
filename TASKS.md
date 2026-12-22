@@ -1,0 +1,219 @@
+# Mirro implementation checklist
+
+Follow the [roadmap](ROADMAP.md) for dates, dependencies and shared quality checks. Phase numbers are stable across both files. Start with the first unchecked task whose prerequisites are met. Use the [brief](docs/REQUIREMENTS.md) to resolve scope questions.
+
+Check a task only after verifying it. Finish a phase when its acceptance criteria and the [phase checks](ROADMAP.md#how-to-run-a-phase) pass. Record evidence and blockers in [progress](PROGRESS.md). A local pass still needs live verification for competition credit.
+
+## Phase 0 Planning
+
+**Depends on** no earlier phase.
+
+- [x] Compare the three captures with the [competition brief](docs/REQUIREMENTS.md), including ambiguities and scoring.
+- [x] Document the proposed architecture, storage, API, CRDT, AI and user flows.
+- [x] Map delivery phases to acceptance tests, deployment and walkthrough preparation.
+
+**Acceptance criteria** — The [README](README.md) links to the other 15 foundation files. The roadmap and checklist agree on all phases and prerequisites.
+
+## Phase 1 Project setup
+
+**Depends on** [Phase 0](#phase-0-planning).
+
+- [ ] Verify the GitHub repository creation time against the brief unlock. Record eligibility without exposing personal data.
+- [ ] Exclude personal screenshots, secrets, tokens and local environment files from Git and container builds.
+- [ ] Scaffold pnpm workspaces for web, API, sync, worker and shared packages. Pin dependencies and generate a lockfile.
+- [ ] Apply a shared strict TypeScript configuration to every app, package and test. Use TSX for JSX.
+- [ ] Configure ESLint and Prettier. Check for circular imports and prevent shared packages from importing apps.
+- [ ] Add root scripts and CI for formatting, linting, type checks, tests and builds. Include a smoke test for each app.
+- [ ] Prepare Docker Compose, placeholder environment configuration and documented startup commands.
+- [ ] Select a host supporting HTTPS, WebSockets and background workers. Identify available AI providers and credentials.
+
+**Acceptance criteria** — From a fresh checkout, install with the lockfile, start all four processes and run the same checks as CI. Confirm no private files are tracked. Record the repository eligibility check.
+
+## Phase 2 Database
+
+**Depends on** [Phase 1](#phase-1-project-setup).
+
+- [ ] Start PostgreSQL and Redis with health checks and persistent volumes.
+- [ ] Configure Drizzle and a typed database package. Create initial migrations for accounts, memberships, boards and the update log.
+- [ ] Enforce unique memberships, board update sequences and operation IDs.
+- [ ] Add repeatable fixtures for two isolated boards and four roles. Keep fixture credentials local.
+- [ ] Run migrations and integration tests against an empty CI database.
+- [ ] Restart storage and verify committed records. Enqueue and consume a test job through Redis.
+
+**Acceptance criteria** — Run migrations on an empty database, seed twice without duplicates, reject a duplicate update and verify the original data after restart. Record the queue round trip. See [storage design](docs/DATABASE.md).
+
+## Phase 3 CRDT foundation
+
+**Depends on** [Phase 2](#phase-2-database).
+
+- [ ] Define a shared Yjs board model with stable object IDs, independent geometry fields and collaborative text.
+- [ ] Build a minimal sticky-note editor and a REST caller using the same board writer.
+- [ ] Use isolated test principals with edit and read-only permissions. Validate socket updates before changing live state.
+- [ ] Persist accepted updates before acknowledgement and broadcast. Deduplicate retries and replay after restart.
+- [ ] Compare a concurrent move, text insertion and REST field change across two independent browsers.
+- [ ] Disconnect one client, edit both sides, reconnect and test same-field conflicts separately.
+- [ ] Document whether the proposed WebSocket adapter supports validation and ordered persistence.
+
+**Acceptance criteria** — Both clients and REST return identical object IDs and values after reconnect and server restart. Independent changes survive. A rejected edit leaves the live board and durable log unchanged. See [CRDT design](docs/CRDT.md).
+
+## Phase 4 Authentication
+
+**Depends on** [Phase 2](#phase-2-database).
+
+- [ ] Implement validated registration and password hashing. Test duplicate identities and invalid input.
+- [ ] Implement sign-in, session expiry and logout. Keep credentials out of logs.
+- [ ] Resolve the authenticated principal from HTTP bearer credentials and socket authentication.
+- [ ] Reject missing, invalid, expired and revoked credentials. Recheck existing connections after logout.
+
+**Acceptance criteria** — A signed-in user can access a protected HTTP route and socket. After logout neither a new request nor an existing socket can perform a protected write. Board-specific permissions follow in Phase 5.
+
+## Phase 5 Workspaces
+
+**Depends on** [Phase 3](#phase-3-crdt-foundation), [Phase 4](#phase-4-authentication).
+
+- [ ] Build the dashboard to create, list and reopen workspaces and boards.
+- [ ] Persist workspace membership and board roles. Keep at least one owner.
+- [ ] Replace prototype principals with real sessions. Enforce owner, editor, commenter and viewer permissions on HTTP and socket operations.
+- [ ] Issue role-scoped share links and support invitation acceptance and revocation.
+- [ ] Test cross-board isolation, revoked invitations and an editor downgraded during a session.
+
+**Acceptance criteria** — Exercise the [access matrix](docs/API.md) with four accounts. A downgraded editor immediately loses write access on both transports. Another workspace's board stays inaccessible. Test comments, restore and AI permissions again when those actions exist.
+
+## Phase 6 Canvas engine
+
+**Depends on** [Phase 3](#phase-3-crdt-foundation), [Phase 5](#phase-5-workspaces).
+
+- [ ] Render a board viewport with infinite pan and pointer-centred zoom.
+- [ ] Map screen and board coordinates consistently for input, selection and rendering.
+- [ ] Implement single selection, multi-selection and resize handles.
+- [ ] Route drag and resize gestures through shared board operations. Keep viewport and selection local.
+- [ ] Handle keyboard focus, gesture cancellation and read-only interaction.
+
+**Acceptance criteria** — At multiple zoom levels, select, move and resize a sticky, then reopen the board and compare geometry. A viewer can navigate without mutating the document. See [interaction design](docs/UI_UX.md).
+
+## Phase 7 Drawing tools
+
+**Depends on** [Phase 6](#phase-6-canvas-engine).
+
+- [ ] Create and edit sticky notes and standalone text with inline keyboard input.
+- [ ] Draw rectangles and ellipses. Confirm dimensions persist after resizing.
+- [ ] Connect objects and update endpoints when connected shapes move.
+- [ ] Group objects in frames and move frame contents together.
+- [ ] Expose tools through the toolbar with keyboard shortcuts and accessible labels.
+- [ ] Group each completed gesture into one personal undo step. Exclude remote edits from local undo and redo.
+
+**Acceptance criteria** — Create and reopen all six object types. Move a connected shape and verify its endpoint follows. Undo and redo a move while a second user edits text. The second user's change survives.
+
+## Phase 8 Realtime collaboration
+
+**Depends on** [Phase 7](#phase-7-drawing-tools).
+
+- [ ] Connect the full canvas to the shared writer. Publish authenticated names and live cursors, clearing presence on disconnect.
+- [ ] Gate the evaluation hooks behind an environment flag. Test disabled and enabled modes.
+- [ ] Implement `POST /api/eval/session` with one board, four users and the five exact response fields from the [API contract](docs/API.md).
+- [ ] Implement `GET /api/boards/{board_id}/objects` and `POST /api/boards/{board_id}/objects` for all six types.
+- [ ] Implement `PATCH /api/boards/{board_id}/objects/{id}` and preserve unspecified fields.
+- [ ] Exercise all four bearer tokens, invalid credentials and isolation between two evaluation sessions.
+- [ ] Deploy the web, API and sync services with HTTPS and secure WebSockets. Enable evaluation hooks on the live test deployment.
+- [ ] Issue concurrent REST writes before and during browser sessions. Compare live views, reopened boards and GET results.
+- [ ] Run six independent browsers editing simultaneously and check for lost edits.
+- [ ] Run a separate 10+ concurrent editor test including same-object changes. Capture initial load and concurrency timings.
+
+**Acceptance criteria** — On the live URL, verify exact evaluation payloads and role enforcement. Both concurrency runs converge without losing independent edits. Cursors disappear on disconnect and API changes appear without refresh.
+
+## Phase 9 Offline and history
+
+**Depends on** [Phase 8](#phase-8-realtime-collaboration).
+
+- [ ] Cache the board in IndexedDB by user, board and generation. Show offline, pending and saved states.
+- [ ] Retain pending changes across offline reloads. Merge after reconnect in both connection orders.
+- [ ] Recheck access before replay. Preserve rejected work separately when permissions change.
+- [ ] Write consistent snapshots and compact incremental updates while edits continue.
+- [ ] Compare snapshot plus subsequent updates against full replay after a restart.
+- [ ] Save, list and preview versions. Restrict restore to authorized users and preserve the pre-restore state.
+- [ ] Reconnect a stale client after restore and verify it cannot silently overwrite the restored version.
+
+**Acceptance criteria** — A browser reload during a network outage preserves both users' independent edits after reconnect. Compacted state matches full replay. A restored version survives restart and stale clients cannot replace it.
+
+## Phase 10 Comments
+
+**Depends on** [Phase 5](#phase-5-workspaces), [Phase 7](#phase-7-drawing-tools).
+
+- [ ] Add object-anchored threads and replies using stable IDs.
+- [ ] Enforce comment permissions independently of object-edit permissions.
+- [ ] Resolve mentions against authorized board members and deduplicate notification delivery.
+- [ ] Open the referenced object and thread from a notification.
+- [ ] Handle deleted objects without losing the conversation. Test access after membership removal.
+
+**Acceptance criteria** — A commenter can reply and mention a teammate without moving the object. The teammate gets exactly one notification after a retry. Viewers cannot post and removed users cannot read the discussion.
+
+## Phase 11 AI facilitator
+
+**Depends on** [Phase 9](#phase-9-offline-and-history).
+
+- [ ] Select and configure a real provider through a server-side adapter. Add deterministic fixtures for tests.
+- [ ] Run asynchronous jobs through the worker. Display progress, errors and retry options without blocking the canvas.
+- [ ] Implement M6a by clustering selected sticky notes into labelled themes while preserving unselected notes.
+- [ ] Implement M6b by generating editable shapes and connectors from a URL shortener prompt.
+- [ ] Implement M6c by writing a board summary and action items as editable content.
+- [ ] Validate structured output and recheck access, generation and affected inputs before applying results.
+- [ ] Commit each result as one CRDT edit with a durable undo record. Deduplicate job retries.
+- [ ] Test shared undo by a different editor after reconnect. Preserve unrelated edits and surface conflicts with later work.
+- [ ] Exercise provider timeout, malformed output, role revocation and worker restart after commit.
+
+**Acceptance criteria** — Run [all three workflows](docs/AI.md) on the live deployment with a real provider. Observe progress and one synchronized result per job. A second editor can reverse each clean result once, viewers observe the change and retries produce no duplicates.
+
+## Phase 12 Performance
+
+**Depends on** [Phase 9](#phase-9-offline-and-history).
+
+- [ ] Seed a reproducible 2,000-object board with all six types. Record the object mix and test environment.
+- [ ] Measure cold and warm opening times through the first interactive viewport with the full document available.
+- [ ] Profile snapshot decoding, network transfer and rendering. Optimize the measured bottleneck.
+- [ ] Measure G2 smooth panning over a fixed route. Record frame times and visible stalls.
+- [ ] Repeat the same live measurements after changes. Check editing, selection and sync at scale.
+
+**Acceptance criteria** — Demonstrate a live 2,000-object board loading in under 2 seconds. Report individual timings and panning behaviour separately using the [measurement protocol](docs/TESTING.md#measurement-protocol). Record misses and any remaining stalls.
+
+## Phase 13 Additional features
+
+**Depends on** [Phase 7](#phase-7-drawing-tools), [Phase 10](#phase-10-comments), [Phase 11](#phase-11-ai-facilitator), [Phase 12](#phase-12-performance).
+
+- [ ] G1 — Export PNG and check bounds and text.
+- [ ] G1 — Export SVG and inspect shapes and connectors.
+- [ ] G1 — Export PDF and inspect the rendered page.
+- [ ] G1 — Instantiate editable retrospective and user journey templates.
+- [ ] Bonus — Convert voice to an editable sticky note. Handle denied microphone access.
+- [ ] Bonus — Generate AI system design critique as comments on the appropriate objects.
+- [ ] Bonus — Run two distinct sync instances using Redis Pub/Sub. Test cross-instance edits, presence and recovery after interruption.
+
+**Acceptance criteria** — For each shipped item, demonstrate the listed behaviour on the live link. Verify that exported files open and that template edits sync. Record deferred items separately and leave their boxes unchecked. This phase is optional.
+
+## Phase 14 Quality assurance
+
+**Depends on** [Phase 10](#phase-10-comments), [Phase 11](#phase-11-ai-facilitator), [Phase 12](#phase-12-performance).
+
+- [ ] From a clean checkout, run formatting, linting, strict type checks, builds and unit tests for all workspaces.
+- [ ] Run database, API, sync and worker integration tests with isolated fixtures.
+- [ ] Run browser tests for M1–M6, including reconnect, history, comment permissions and shared AI undo.
+- [ ] Repeat the exact evaluator contract, six-browser and 10+ editor scenarios on the live candidate.
+- [ ] Repeat the live 2,000-object measurements and verify each included Phase 13 feature.
+- [ ] Test backup restoration and deployment recovery in isolation. Verify the board log replays correctly.
+- [ ] Fix critical failures, add regression coverage and repeat affected checks on the new revision.
+- [ ] Update setup commands, configuration examples, known limitations and walkthrough evidence. Rehearse once.
+
+**Acceptance criteria** — Record the tested revision and results for every row of the [acceptance matrix](docs/TESTING.md#acceptance-matrix). Confirm a clean build, passing mandatory live checks and no unresolved critical regressions. Identify any failed or untested cases explicitly.
+
+## Phase 15 Release
+
+**Depends on** [Phase 14](#phase-14-quality-assurance).
+
+- [ ] Recheck portal fields, repository creation time and the deadline. Verify public GitHub access in a signed-out browser.
+- [ ] Review repository history and release artifacts for credentials, private screenshots and local configuration.
+- [ ] Deploy the verified revision following the [release checklist](docs/DEPLOYMENT.md). Confirm storage, worker, HTTPS, WebSocket and evaluation flag health.
+- [ ] Repeat mandatory checks on the final live URL. Record the URL, revision, environment and results. Retest any last-minute changes.
+- [ ] Rehearse the [20-minute walkthrough](docs/WALKTHROUGH.md) using actual code for CRDT conflicts, snapshot and update storage and shared AI undo.
+- [ ] Submit the live link and public repository through the portal before 27 December 2026, 11:59 PM IST.
+- [ ] Save submission confirmation and verify the submitted links remain available for judging.
+
+**Acceptance criteria** — The portal confirms Round 2 submission. The public repository and live URL open independently, the deployed revision matches the recorded evidence and the walkthrough fits 20 minutes.

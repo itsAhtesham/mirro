@@ -1,0 +1,85 @@
+# HTTP and realtime contracts
+
+## Required evaluation surface · S1–S2
+
+Keep paths and field names exact. Use an environment flag on the deployment. The proposed name is `EVAL_ENABLED`. Enable it for evaluation and isolate generated boards from regular users. Avoid extra login steps for the evaluator.
+
+### POST /api/eval/session
+
+Create one board with four users. S1 specifies no request fields. Accept an empty request. Return the following keys with fresh values. All IDs and tokens in these examples are placeholders.
+
+```json
+{
+  "board_id": "b1",
+  "owner_token": "<owner>",
+  "editor_token": "<editor>",
+  "commenter_token": "<commenter>",
+  "viewer_token": "<viewer>"
+}
+```
+
+Send `Authorization: Bearer <token>` on the following board requests. Use JSON for request and response bodies. Allow the evaluator to open the same board in multiple browsers. The captures give no required browser login URL or token handoff convention.
+
+### GET /api/boards/{board_id}/objects
+
+Read the current committed board through sync. Include at least the illustrated fields for every object.
+
+```json
+{"objects":[{"id":"o1","type":"sticky","x":20,"y":30,"w":160,"h":120,"text":"Review"}]}
+```
+
+### POST /api/boards/{board_id}/objects
+
+Create one object. Allowed types are `sticky`, `rect`, `ellipse`, `text`, `connector` and `frame`. Accept the common payload for each type without requiring additional client fields.
+
+```json
+{"type":"sticky","x":20,"y":30,"w":160,"h":120,"text":"Review"}
+```
+
+Return the new ID.
+
+```json
+{"id":"o1"}
+```
+
+### PATCH /api/boards/{board_id}/objects/{id}
+
+Update only supplied fields. Preserve unspecified fields and stable identity. S1 leaves the response unspecified. Proposed response is 200 with the updated object.
+
+```json
+{"x":42,"text":"Reviewed"}
+```
+
+All writes use the same CRDT as browser edits. Concurrent requests must appear live without refreshing. Generate operation IDs on the server when omitted. Do not require custom evaluation headers.
+
+## Proposed permissions
+
+The screenshots require server enforcement and name the four roles. The specific grants below are product decisions.
+
+| Capability | Owner | Editor | Commenter | Viewer |
+| --- | --- | --- | --- | --- |
+| Read board, threads and presence | Yes | Yes | Yes | Yes |
+| Comment and mention | Yes | Yes | Yes | No |
+| Edit objects, run AI and undo AI | Yes | Yes | No | No |
+| Manage access, share links and restore | Yes | No | No | No |
+
+Return 401 for missing or invalid credentials, 403 for a denied capability, 404 for unavailable resources, 400 for malformed input and 409 for stale generations or conflicting commands. Avoid leaking cross-board data. Recheck access on socket writes, background work and retries.
+
+## Proposed application routes
+
+These routes support the UI and may evolve independently of the four evaluation calls.
+
+| Method and route | Purpose |
+| --- | --- |
+| POST /api/auth/register, POST /api/auth/login | Create an account or authenticate |
+| GET or POST /api/workspaces | List accessible workspaces or create one |
+| GET or POST /api/workspaces/{id}/boards | List boards or create one |
+| POST /api/boards/{id}/links, DELETE /api/boards/{id}/links/{link_id} | Issue or revoke a role-scoped link |
+| PATCH /api/boards/{id}/members/{user_id} | Change a board role |
+| GET or POST /api/boards/{id}/threads | Read discussions or start one on an object |
+| POST /api/threads/{id}/comments, GET /api/notifications | Reply with mentions or read notifications |
+| GET or POST /api/boards/{id}/versions, POST /api/boards/{id}/versions/{version_id}/restore | List, save or restore a version |
+| POST /api/boards/{id}/ai/jobs, GET /api/ai/jobs/{job_id} | Start work and poll progress |
+| POST /api/boards/{id}/ai/actions/{action_id}/undo | Request one shared inverse edit |
+
+For WebSocket access at `/sync/{board_id}`, authenticate before sending board data. Negotiate generation, exchange missing Yjs updates and relay ephemeral presence. Acknowledge durably accepted edits. Reject stale generations and unauthorized mutations. See [CRDT design](CRDT.md).

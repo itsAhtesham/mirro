@@ -1,0 +1,38 @@
+# Verification plan
+
+These are planned checks. No application test suite exists yet. Use the [rubric](REQUIREMENTS.md) to review live evidence. Each run should identify the commit, environment, time, client count, fixture, expected result, observed result and sanitized evidence.
+
+## Evaluation contract
+
+1. With the evaluation flag enabled, call `POST /api/eval/session` twice. Validate the five [response fields](API.md), distinct boards and four independent principals per session.
+2. Use each bearer token against `GET /api/boards/{board_id}/objects`. Confirm authenticated reads and isolation between sessions. Check missing credentials and invalid tokens.
+3. As owner and editor, call `POST /api/boards/{board_id}/objects` for sticky, rect, ellipse, text, connector and frame. Check the returned ID and required GET fields. PATCH each via `/api/boards/{board_id}/objects/{id}`. Confirm untouched fields persist.
+4. Repeat mutations as commenter and viewer. Expect denial and unchanged board state. Exercise socket writes and role revocation too.
+5. Overlap many REST writes, then open several independent browsers. Repeat with browsers already connected. Compare IDs, geometry and text across REST and canvas without refresh. Verify a board edit from a browser appears in GET.
+
+## Acceptance matrix
+
+| Case | Exercise | Pass condition |
+| --- | --- | --- |
+| M1 | Register, create workspace and board, share by role, revoke link and change a connected editor to viewer | Server enforces the new access on HTTP, socket and queued job paths. Other boards stay isolated. |
+| M2 | Create all six types, pan, zoom, select, move, resize, attach connectors and use per-user undo and redo | Shapes remain editable. A local undo preserves a second user's unrelated change. |
+| M3a | Six separate browsers edit at once with unique tagged inserts, moves and text edits | Every expected independent change is present. Cursors and names appear and clear on disconnect. |
+| M3b | Repeat with 10+ concurrent editors, including simultaneous edits of the same object | Replicas converge. Independent fields survive. Check deterministic same-field conflicts separately. |
+| M3c | Partition two clients, edit both sides, reload the offline client and reconnect in both orders | Pending changes survive and merge without duplicate objects. |
+| M4 | Compact during edits, restart, restore a version and reconnect an old client | Snapshot plus tail matches full replay. Restore survives restart. Stale changes cannot overwrite it silently. |
+| M4 / G2 | Load 2,000 objects and pan repeatedly | Interactive load under 2 seconds. Report frame timing and visible stalls separately. |
+| M5 | Start a thread, reply, mention a teammate, follow the notification | Correct recipient and object. No duplicate notification on retry or disclosure across boards. |
+| M6a | Group selected stickies | Labelled groups cover selected IDs once and preserve unselected notes. |
+| M6b | Generate a URL shortener diagram | Shapes and connectors can be individually edited. |
+| M6c | Summarise a board containing a decision and assigned next step | Result contains a grounded summary and action items. |
+| M6 shared | Watch each job from two clients. Reconnect a different editor and undo. Repeat with worker retry and changed inputs. | Visible progress, one shared result and one safe reversal. No duplicate result or silent loss of later edits. |
+
+## Measurement protocol
+
+Seed a reproducible mix of all six types. Record the mix, browser, device, network, server location and cache state. Measure from opening the board to the first rendered, interactive viewport with all 2,000 objects available in the document. Repeat cold and warm loads and report individual timings and percentiles. The portal gives no percentile rule. Capture frame times along a fixed pan path. Do not infer load time from API latency alone.
+
+## Optional and release checks
+
+- G1 — Open exported PNG, SVG and PDF files and inspect text, connectors and bounds. Instantiate both retrospective and user journey templates.
+- Bonus — Confirm speech creates an editable sticky, critique posts anchored comments and clients on two distinct sync instances exchange edits over Redis Pub/Sub. Interrupt one instance and verify recovery.
+- Engineering — Run type checks, unit tests, integration tests and browser flows from a clean checkout. Repeat the contract and critical flows on the deployed URL with isolated test boards. Record failures and untested cases in [progress](../PROGRESS.md).

@@ -1,0 +1,33 @@
+# Preparing for the 20-minute AI walkthrough
+
+The walkthrough counts for 50% of the final assessment. The three questions below come from S3. These are rehearsal notes for a proposed implementation. Replace design claims with code locations, recorded results and actual trade-offs before submission.
+
+## Suggested rehearsal
+
+| Minutes | Demonstration |
+| --- | --- |
+| 0–2 | Explain the product and trace a board open through the web client, API, sync server and storage. |
+| 2–5 | Show two roles. Try a denied write and explain where the server enforces access. |
+| 5–10 | Edit the same sticky in two browsers, disconnect one, reconnect and compare the result with a REST read. |
+| 10–13 | Show a saved version, later edits, snapshot replay and a restore. |
+| 13–17 | Run clustering, diagram generation and summary. Show job progress and undo from another editor. |
+| 17–20 | Review measured performance, concurrency evidence, failure cases and remaining limits. |
+
+## How does the CRDT resolve a conflict?
+
+Use a specific sticky note. Alice moves it while Bob edits its text offline. Explain how the shared map separates geometry from collaborative text and how reconnect exchanges missing changes. Show that both edits survive. Then demonstrate a same-field conflict and explain why convergence on one value is different from preserving two independent changes. Trace a REST PATCH through the same writer.
+
+## How are snapshots and updates stored?
+
+Draw a snapshot through sequence 80 and a durable log containing 81–85. Explain how opening the board decodes the snapshot and replays five updates. If 86 arrives during compaction through 85, show why 86 remains in the tail. Identify the transaction boundary, recovery after a crash and how historical versions survive pruning. Demonstrate restoring an older board while a client is offline.
+
+## How does an AI edit stay undoable for everyone?
+
+Explain why a worker's result needs a shared operation record beyond one browser's personal history. Trace the job ID, progress, permission checks, grouped change and saved inverse. Have a second editor undo and a viewer observe. Demonstrate retry protection. Explain what happens when someone edits a generated node before reversal.
+
+## Evidence to bring
+
+- Code locations for permission checks, document shape, update commit, snapshot compaction, restore and AI undo.
+- Results for six simultaneous browsers, 10+ editors and a cold 2,000-object load.
+- A failed job or denied write with its recovery path. Keep credentials out of recordings.
+- A concise explanation of each dependency and any code generated with AI. Review gaps against the [brief](REQUIREMENTS.md).
