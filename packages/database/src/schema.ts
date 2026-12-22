@@ -1,0 +1,122 @@
+import { sql } from 'drizzle-orm'
+import {
+  check,
+  customType,
+  index,
+  integer,
+  pgEnum,
+  pgTable,
+  primaryKey,
+  text,
+  timestamp,
+  unique,
+  uuid,
+} from 'drizzle-orm/pg-core'
+
+const binary = customType<{ data: Buffer }>({ dataType: () => 'bytea' })
+const createdAt = () => timestamp('created_at', { withTimezone: true }).defaultNow().notNull()
+const id = () => uuid('id').primaryKey().defaultRandom()
+
+export const boardRole = pgEnum('board_role', ['owner', 'editor', 'commenter', 'viewer'])
+
+export const users = pgTable(
+  'users',
+  {
+    id: id(),
+    email: text('email').notNull().unique(),
+    displayName: text('display_name').notNull(),
+    // A fixture account has no password and cannot use password sign-in.
+    passwordHash: text('password_hash'),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    check('normalized_email', sql`${t.email} <> '' AND ${t.email} = lower(btrim(${t.email}))`),
+  ],
+)
+
+export const workspaces = pgTable('workspaces', {
+  id: id(),
+  name: text('name').notNull(),
+  creatorId: uuid('creator_id')
+    .notNull()
+    .references(() => users.id),
+  createdAt: createdAt(),
+})
+
+export const workspaceMembers = pgTable(
+  'workspace_members',
+  {
+    workspaceId: uuid('workspace_id')
+      .notNull()
+      .references(() => workspaces.id),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id),
+  },
+  (t) => [
+    primaryKey({ columns: [t.workspaceId, t.userId] }),
+    index('workspace_members_by_user').on(t.userId),
+  ],
+)
+
+export const boards = pgTable(
+  'boards',
+  {
+    id: id(),
+    workspaceId: uuid('workspace_id')
+      .notNull()
+      .references(() => workspaces.id),
+    title: text('title').notNull(),
+    generation: integer('generation').notNull().default(1),
+    head: integer('head').notNull().default(0),
+    writerFence: integer('writer_fence').notNull().default(0),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    index('boards_by_workspace').on(t.workspaceId),
+    check(
+      'valid_board_revision',
+      sql`${t.generation} > 0 AND ${t.head} >= 0 AND ${t.writerFence} >= 0`,
+    ),
+  ],
+)
+
+export const boardMembers = pgTable(
+  'board_members',
+  {
+    boardId: uuid('board_id')
+      .notNull()
+      .references(() => boards.id),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id),
+    role: boardRole('role').notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.boardId, t.userId] }),
+    index('board_members_by_user').on(t.userId),
+  ],
+)
+
+export const boardUpdates = pgTable(
+  'board_updates',
+  {
+    boardId: uuid('board_id')
+      .notNull()
+      .references(() => boards.id),
+    generation: integer('generation').notNull(),
+    sequence: integer('sequence').notNull(),
+    operationId: uuid('operation_id').notNull(),
+    actorId: uuid('actor_id')
+      .notNull()
+      .references(() => users.id),
+    origin: text('origin').notNull(),
+    payload: binary('payload').notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.boardId, t.generation, t.sequence] }),
+    unique('board_operation').on(t.boardId, t.operationId),
+    check('positive_update_revision', sql`${t.generation} > 0 AND ${t.sequence} > 0`),
+  ],
+)

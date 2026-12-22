@@ -2,7 +2,7 @@
 
 Mirro is a planned realtime collaborative whiteboard for the India AI Open Round 2 Full Stack Developer challenge at the Scale level. Teams will be able to sketch systems, group ideas and turn a discussion into action items on a shared canvas.
 
-**Status · Local workspace scaffold.** The React preview and three service health endpoints run locally. Board editing, database access, realtime sync and AI processing are still planned.
+**Status · Local storage foundation.** The React preview and three service health endpoints run locally. PostgreSQL migrations, development fixtures and a Redis queue test are available. Board editing, realtime sync and AI processing are still planned.
 
 ## Run locally
 
@@ -22,7 +22,7 @@ Open [the preview](http://localhost:5173). In a second terminal run `pnpm smoke`
 | apps/sync | http://127.0.0.1:4101/health | Sync process health |
 | apps/worker | http://127.0.0.1:4102/health | Worker process health |
 
-To change server ports, copy `.env.example` to `.env` and edit the relevant port values. Restart development processes after changing them. The config package validates each service's own port. Shared response types live in `packages/shared` and React components in `packages/ui`. The database and CRDT packages reserve their public entry points for Phases 2 and 3.
+To change server ports, copy `.env.example` to `.env` and edit the relevant port values. Restart development processes after changing them. The config package validates each service's own port. Shared response types live in `packages/shared`, React components in `packages/ui` and typed storage operations in `packages/database`.
 
 ### Checks
 
@@ -30,7 +30,17 @@ Run `pnpm check` for formatting, linting, dependency rules, the production build
 
 ### Optional local storage
 
-With Docker Compose installed, set a unique local `POSTGRES_PASSWORD` in the ignored root `.env` file. Run `pnpm infra:up` to start PostgreSQL on 127.0.0.1 port 55432 and Redis on port 56379. The database and username are both `mirro`. Run `pnpm infra:down` to stop the services and retain their named volumes. The other connection and provider settings in the example are reserved for later phases.
+For a disposable test, run `pnpm test:storage` with Docker Compose available. It uses a fresh database, replaces both containers to verify persistence and removes its own volumes afterward. No local credentials are required.
+
+For persistent development data, set a unique local `POSTGRES_PASSWORD` in the ignored root `.env` file. Leave `DATABASE_URL` unset or empty in both your shell and the file. An explicit URL takes precedence over the local database for both migrations and seeding.
+
+```sh
+pnpm infra:up
+pnpm db:migrate
+pnpm db:seed
+```
+
+The default loopback ports are 55432 for PostgreSQL and 56379 for Redis. The database and username are both `mirro`. Seeding creates two separate demo workspaces with one board and four passwordless fixture accounts each. Use it only on development data. Run `pnpm infra:down` to stop services and retain the named volumes. See the [storage guide](docs/DATABASE.md) for the migration workflow.
 
 ## What the project will demonstrate
 

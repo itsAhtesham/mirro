@@ -8,5 +8,13 @@
       "@mirro/*": ["./packages/*/src/index"]
     }
   },
-  "include": ["apps/*/src", "apps/*/test", "packages/*/src", "packages/*/test", "tests", "scripts"]
+  "include": [
+    "apps/*/src",
+    "apps/*/test",
+    "packages/*/src",
+    "packages/*/test",
+    "tests",
+    "scripts",
+    "packages/*/drizzle.config.ts"
+  ]
 }

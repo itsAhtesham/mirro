@@ -1,6 +1,16 @@
 # Storage and recovery design
 
-Proposed PostgreSQL schema for M1, M3–M6. The brief requires snapshots, incremental updates, compaction and restorable history. Table names and retention policies are design choices.
+## Implemented in Phase 2
+
+The [Drizzle schema](../packages/database/src/schema.ts) and [initial migration](../packages/database/migrations/0000_initial_storage.sql) define users, workspaces, workspace members, boards, board members and board updates. After changing the schema, run `pnpm db:generate`, review the generated SQL and commit it with its migration metadata. Apply pending migrations with `pnpm db:migrate`. Keep applied migrations immutable.
+
+The [append transaction](../packages/database/src/updates.ts) locks the board and membership, checks owner or editor access, and compares the expected sequence, generation and writer fence. It inserts the binary update and advances the board head atomically. A concurrent writer with an outdated head must reload and restage. PostgreSQL rejects duplicate sequence numbers within a board generation and duplicate operation IDs across a board's generations.
+
+The caller must authenticate the actor and validate the update. The storage test uses opaque bytes. Phase 3 will connect Yjs and handle retries. Durable operation receipts must be in place before compaction removes old updates.
+
+## Planned storage model
+
+The remaining tables and workflows below describe the target design. The brief requires snapshots, incremental updates, compaction and restorable history. Table names and retention policies are design choices.
 
 ## Relationships
 

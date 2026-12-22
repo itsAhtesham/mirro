@@ -2,6 +2,15 @@
 
 `pnpm test` covers the preview markup, HTTP health responses and port validation. With `pnpm dev` running, use `pnpm smoke` to probe the four processes. The feature checks below are planned. Use the [rubric](REQUIREMENTS.md) to review live evidence. Each run should identify the commit, environment, time, client count, fixture, expected result, observed result and sanitized evidence.
 
+## Storage integration
+
+Run `pnpm test:storage` separately from `pnpm check`. The [integration test](../tests/storage.integration.ts) uses a unique Compose project, generated credentials and dynamically assigned loopback ports. CI runs the same command.
+
+1. Apply the initial migration twice to an empty PostgreSQL instance and seed twice. Verify the two boards have disjoint memberships and exactly four roles each.
+2. Check duplicate memberships, unauthorized writers, stale revisions and duplicate updates. Verify failed writes leave the head unchanged.
+3. Race two authorized writes at one revision. Expect one commit and one stale revision error.
+4. Enqueue a BullMQ job and replace both containers with their volumes retained. Verify the original bytes and head, then consume the job and check its result. The test removes its own volumes in cleanup.
+
 ## Evaluation contract
 
 1. With the evaluation flag enabled, call `POST /api/eval/session` twice. Validate the five [response fields](API.md), distinct boards and four independent principals per session.

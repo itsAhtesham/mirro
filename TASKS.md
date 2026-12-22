@@ -34,11 +34,12 @@ Check a task only after verifying it. Finish a phase when its acceptance criteri
 **Depends on** [Phase 1](#phase-1-project-setup).
 
 - [x] Start PostgreSQL and Redis with health checks and persistent volumes.
-- [ ] Configure Drizzle and a typed database package. Create initial migrations for accounts, memberships, boards and the update log.
-- [ ] Enforce unique memberships, board update sequences and operation IDs.
-- [ ] Add repeatable fixtures for two isolated boards and four roles. Keep fixture credentials local.
-- [ ] Run migrations and integration tests against an empty CI database.
-- [ ] Restart storage and verify committed records. Enqueue and consume a test job through Redis.
+- [x] Configure Drizzle and a typed database package. Create initial migrations for accounts, memberships, boards and the update log.
+- [x] Enforce unique memberships, board update sequences and operation IDs.
+- [x] Add repeatable fixtures for two isolated boards and four roles. Keep fixture credentials local.
+- [x] Configure CI to run migrations and integration tests against an empty database. Run the same test locally.
+- [ ] Verify the hosted CI result after connecting the GitHub repository.
+- [x] Restart storage and verify committed records. Enqueue and consume a test job through Redis.
 
 **Acceptance criteria** — Run migrations on an empty database, seed twice without duplicates, reject a duplicate update and verify the original data after restart. Record the queue round trip. See [storage design](docs/DATABASE.md).
 

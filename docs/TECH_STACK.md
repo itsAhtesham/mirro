@@ -6,7 +6,7 @@ All workspaces and tests inherit strict TypeScript from `tsconfig.base.json`. Th
 
 ## Proposed tools
 
-The scaffold uses pnpm workspaces, React, Vite, Fastify and Zod. Remaining choices below are proposed defaults. Hosting and model providers remain open.
+The scaffold uses pnpm workspaces, React, Vite, Fastify and Zod. The database package uses Drizzle with node-postgres. BullMQ is exercised by the storage integration test. Remaining choices below are proposed defaults. Hosting and model providers remain open.
 
 | Layer | Proposed choice | Reason and first check |
 | --- | --- | --- |

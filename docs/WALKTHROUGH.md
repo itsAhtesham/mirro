@@ -6,6 +6,8 @@ The walkthrough counts for 50% of the final assessment. The three questions belo
 
 Start with the root `package.json`. The development script builds shared packages before launching the app and package watchers. Each Node service separates its Fastify factory in `src/app.ts` from socket binding in `src/main.ts`. This allows [health tests](../tests/services.test.ts) to exercise the routes without opening ports. A successful health response confirms the process is running. It says nothing about board synchronization or AI availability.
 
+Trace [appendBoardUpdate](../packages/database/src/updates.ts) with two writers that both read revision 1. PostgreSQL locks the board and membership rows. The winner commits sequence 2 and updates the head in the same transaction. The waiting writer sees head 2 and must restage its edit. The [storage test](../packages/database/test/storage.ts) verifies this ordering. Merging the edits themselves belongs to the CRDT layer.
+
 ## Suggested rehearsal
 
 | Minutes | Demonstration |

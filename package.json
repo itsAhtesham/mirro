@@ -18,7 +18,11 @@
     "check": "pnpm format:check && pnpm lint && pnpm build && tsc --noEmit && vitest run",
     "infra:up": "docker compose --env-file .env -f infra/compose.yaml up -d --wait",
     "infra:down": "docker compose --env-file .env -f infra/compose.yaml down",
-    "smoke": "tsx scripts/smoke.ts"
+    "smoke": "tsx scripts/smoke.ts",
+    "db:generate": "pnpm --filter @mirro/database generate",
+    "db:migrate": "pnpm --filter @mirro/database migrate",
+    "db:seed": "pnpm --filter @mirro/database seed",
+    "test:storage": "tsx --test tests/storage.integration.ts"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",

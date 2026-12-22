@@ -1,6 +1,6 @@
 # Project status
 
-**22 December 2026 · Phase 1 local setup verified.** The web preview and API, sync and worker health endpoints run locally. The database and CRDT packages are placeholders. No board features, deployment or live evaluation results yet.
+**23 December 2026 · Phase 2 storage verified locally.** PostgreSQL migrations, fixtures, the update log and a Redis queue test are in place. The web preview and service health endpoints remain unchanged. Board editing, CRDT sync, deployment and live evaluation are pending.
 
 ## Documentation review
 
@@ -39,8 +39,18 @@ Local checks on the scaffold following `67d2db5`, using pnpm 10.33.4.
 | Browser and services | Headless Chrome rendered the React heading. The three local HTTP processes each returned their own health response. Stopped the development processes after verification. |
 | Storage smoke test | A disposable Compose project became healthy. PostgreSQL returned 1 from `SELECT 1` and Redis returned PONG. Removed the test containers and volumes. Redis warned about host memory overcommit. No host settings were changed. Restart durability and migrations remain untested. |
 
+## Phase 2 local verification · 23 December 2026
+
+Storage changes following `9fead01` were checked against temporary Compose projects. The tests removed their own containers and volumes. No shared database was migrated or seeded.
+
+- A clean export of the staged source on Node 22.18.0 passed the offline frozen install, `pnpm check` with 20 tests, Compose validation and `pnpm test:storage`. The storage test also passed on Node 20.19.0. Running `pnpm db:generate` found no schema drift.
+- Two migration runs and two seed runs produced two boards with eight distinct fixture users. Duplicate memberships, sequences and operation IDs failed as expected. Stale and unauthorized writes did not advance the head. Of two simultaneous writers starting at revision 1, one committed revision 2.
+- Replacing the containers preserved the original bytes, operation ID, head and queued job. The test worker consumed the original job and stored the expected response.
+- Initial failures were in the tests. The constraint assertion now checks the PostgreSQL error code and constraint name. A timeout waiting for a queue notification led to registering completion listeners before starting the worker and checking the saved result afterward.
+- CI includes the storage test. No Git remote is configured, so a hosted run and the public repository eligibility check remain pending. Hosting and model provider selection are also open.
+
 ## Next session
 
-[Phase 1](TASKS.md#phase-1-project-setup) still needs external decisions. No Git remote is configured, so public repository eligibility is unverified. Hosting and model provider selection are pending. The next local implementation task is [Phase 2 database migrations](TASKS.md#phase-2-database). The Compose smoke test covers only the first storage checkbox.
+Start [Phase 3](TASKS.md#phase-3-crdt-foundation) with a Yjs sticky note. Use the storage transaction for authorized updates and compare two browsers and a REST caller across reconnect and restart. Add idempotent retry handling before relying on duplicate delivery.
 
 For future entries, include date, commit, environment, completed task, command or scenario, observed outcome, remaining issue and next step. Keep local and deployed evidence separate.

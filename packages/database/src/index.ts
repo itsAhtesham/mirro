@@ -1,2 +1,3 @@
-// Phase 2 will expose typed storage operations here.
-export {}
+export { connectDatabase, type Database } from './client.js'
+export { appendBoardUpdate } from './updates.js'
+export * as schema from './schema.js'
