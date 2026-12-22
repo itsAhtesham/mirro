@@ -1,0 +1,27 @@
+import { existsSync } from 'node:fs'
+import { loadEnvFile } from 'node:process'
+import { z } from 'zod'
+import type { Service } from '@mirro/shared'
+
+const defaults = { api: 4100, sync: 4101, worker: 4102 } satisfies Record<Service, number>
+const port = z
+  .string()
+  .regex(/^[0-9]+$/)
+  .transform(Number)
+  .pipe(z.int().min(1).max(65535))
+
+export function servicePort(service: Service, env: NodeJS.ProcessEnv): number {
+  const key = `${service.toUpperCase()}_PORT`
+  const value = env[key]
+  if (value === undefined) return defaults[service]
+
+  const result = port.safeParse(value)
+  if (!result.success) throw new Error(`${key} must be an integer between 1 and 65535`)
+  return result.data
+}
+
+export function loadPort(service: Service): number {
+  const file = new URL('../../../.env', import.meta.url)
+  if (existsSync(file)) loadEnvFile(file)
+  return servicePort(service, process.env)
+}

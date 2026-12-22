@@ -2,7 +2,35 @@
 
 Mirro is a planned realtime collaborative whiteboard for the India AI Open Round 2 Full Stack Developer challenge at the Scale level. Teams will be able to sketch systems, group ideas and turn a discussion into action items on a shared canvas.
 
-**Status · Design and planning.** This repository contains the project specification and implementation plan. There is no runnable application or live demo yet.
+**Status · Local workspace scaffold.** The React preview and three service health endpoints run locally. Board editing, database access, realtime sync and AI processing are still planned.
+
+## Run locally
+
+Use Node.js 22.18.0 and pnpm 10.33.4 to match CI. From the repository root run
+
+```sh
+pnpm install --frozen-lockfile
+pnpm dev
+```
+
+Open [the preview](http://localhost:5173). In a second terminal run `pnpm smoke` to verify the web entry page and all three health responses. Stop the watchers with Ctrl+C. No credentials or database are needed for this preview.
+
+| Workspace | Local endpoint | Current responsibility |
+| --- | --- | --- |
+| apps/web | http://localhost:5173 | Vite and React preview |
+| apps/api | http://127.0.0.1:4100/health | API process health |
+| apps/sync | http://127.0.0.1:4101/health | Sync process health |
+| apps/worker | http://127.0.0.1:4102/health | Worker process health |
+
+To change server ports, copy `.env.example` to `.env` and edit the relevant port values. Restart development processes after changing them. The config package validates each service's own port. Shared response types live in `packages/shared` and React components in `packages/ui`. The database and CRDT packages reserve their public entry points for Phases 2 and 3.
+
+### Checks
+
+Run `pnpm check` for formatting, linting, dependency rules, the production build, strict type checks and Vitest. Individual commands are `pnpm format:check`, `pnpm lint`, `pnpm build`, `pnpm typecheck` and `pnpm test`. Run `pnpm format` to apply Prettier to code and configuration.
+
+### Optional local storage
+
+With Docker Compose installed, set a unique local `POSTGRES_PASSWORD` in the ignored root `.env` file. Run `pnpm infra:up` to start PostgreSQL on 127.0.0.1 port 55432 and Redis on port 56379. The database and username are both `mirro`. Run `pnpm infra:down` to stop the services and retain their named volumes. The other connection and provider settings in the example are reserved for later phases.
 
 ## What the project will demonstrate
 

@@ -19,12 +19,12 @@ Check a task only after verifying it. Finish a phase when its acceptance criteri
 **Depends on** [Phase 0](#phase-0-planning).
 
 - [ ] Verify the GitHub repository creation time against the brief unlock. Record eligibility without exposing personal data.
-- [ ] Exclude personal screenshots, secrets, tokens and local environment files from Git and container builds.
-- [ ] Scaffold pnpm workspaces for web, API, sync, worker and shared packages. Pin dependencies and generate a lockfile.
-- [ ] Apply a shared strict TypeScript configuration to every app, package and test. Use TSX for JSX.
-- [ ] Configure ESLint and Prettier. Check for circular imports and prevent shared packages from importing apps.
-- [ ] Add root scripts and CI for formatting, linting, type checks, tests and builds. Include a smoke test for each app.
-- [ ] Prepare Docker Compose, placeholder environment configuration and documented startup commands.
+- [x] Exclude personal screenshots, secrets, tokens and local environment files from Git and container builds.
+- [x] Scaffold pnpm workspaces for web, API, sync, worker and shared packages. Pin dependencies and generate a lockfile.
+- [x] Apply a shared strict TypeScript configuration to every app, package and test. Use TSX for JSX.
+- [x] Configure ESLint and Prettier. Check for circular imports and prevent shared packages from importing apps.
+- [x] Add root scripts and CI for formatting, linting, type checks, tests and builds. Include a smoke test for each app.
+- [x] Prepare Docker Compose, placeholder environment configuration and documented startup commands.
 - [ ] Select a host supporting HTTPS, WebSockets and background workers. Identify available AI providers and credentials.
 
 **Acceptance criteria** — From a fresh checkout, install with the lockfile, start all four processes and run the same checks as CI. Confirm no private files are tracked. Record the repository eligibility check.
@@ -33,7 +33,7 @@ Check a task only after verifying it. Finish a phase when its acceptance criteri
 
 **Depends on** [Phase 1](#phase-1-project-setup).
 
-- [ ] Start PostgreSQL and Redis with health checks and persistent volumes.
+- [x] Start PostgreSQL and Redis with health checks and persistent volumes.
 - [ ] Configure Drizzle and a typed database package. Create initial migrations for accounts, memberships, boards and the update log.
 - [ ] Enforce unique memberships, board update sequences and operation IDs.
 - [ ] Add repeatable fixtures for two isolated boards and four roles. Keep fixture credentials local.

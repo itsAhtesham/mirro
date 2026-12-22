@@ -1,6 +1,6 @@
 # Verification plan
 
-These are planned checks. No application test suite exists yet. Use the [rubric](REQUIREMENTS.md) to review live evidence. Each run should identify the commit, environment, time, client count, fixture, expected result, observed result and sanitized evidence.
+`pnpm test` covers the preview markup, HTTP health responses and port validation. With `pnpm dev` running, use `pnpm smoke` to probe the four processes. The feature checks below are planned. Use the [rubric](REQUIREMENTS.md) to review live evidence. Each run should identify the commit, environment, time, client count, fixture, expected result, observed result and sanitized evidence.
 
 ## Evaluation contract
 

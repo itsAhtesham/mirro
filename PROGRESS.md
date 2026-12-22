@@ -1,6 +1,6 @@
 # Project status
 
-**22 December 2026 · Planning only.** The workspace contains the three source screenshots and foundation documents. Application code, dependencies, deployment and automated application tests are pending. No points or live results have been established.
+**22 December 2026 · Phase 1 local setup verified.** The web preview and API, sync and worker health endpoints run locally. The database and CRDT packages are placeholders. No board features, deployment or live evaluation results yet.
 
 ## Documentation review
 
@@ -13,7 +13,7 @@
 
 ## Confirmed engineering standard
 
-Use strict TypeScript throughout the application and tests. Follow the [modular coding conventions](AGENTS.md). Compiler and CI configuration are pending scaffolding.
+Use strict TypeScript throughout the application and tests. Follow the [modular coding conventions](AGENTS.md). All workspaces inherit the strict compiler settings. The GitHub Actions workflow is configured and its commands have run locally. No hosted CI run has been observed.
 
 ## Open decisions
 
@@ -24,10 +24,23 @@ Use strict TypeScript throughout the application and tests. Follow the [modular 
 
 ## Phase 0 complete · 22 December 2026
 
-Reorganized the [roadmap](ROADMAP.md) and [checklist](TASKS.md) into Phases 0–15. Local documentation checks verified matching phase names and prerequisites, acceptance criteria, checklist states, rubric values and internal links. The initial rubric check also matched numeric dependencies. Restricting it to the scoring table resolved that check. Only planning tasks are complete.
+Reorganized the [roadmap](ROADMAP.md) and [checklist](TASKS.md) into Phases 0–15. Local documentation checks verified matching phase names and prerequisites, acceptance criteria, checklist states, rubric values and internal links. The initial rubric check also matched numeric dependencies. Restricting it to the scoring table resolved that check. This review covered planning only.
+
+## Phase 1 local verification · 22 December 2026
+
+Local checks on the scaffold following `67d2db5`, using pnpm 10.33.4.
+
+| Check | Observation |
+| --- | --- |
+| Workspace and privacy | Four apps and five packages discovered. Git ignores all three personal screenshots and local environment files. The index excludes them. Docker ignore rules also cover those paths. |
+| Build and tests | `pnpm check` passed on Node 20.19.0. An initial root type check missed Vite's CSS declarations. Adding the client types fixed it. All 13 tests passed. |
+| Boundaries | Temporary invalid imports triggered all three dependency rules. Removed the fixtures and confirmed the real graph passes. |
+| Fresh copy | Exported the staged files into a clean directory. On Node 22.18.0 the offline frozen install, `pnpm check`, Compose configuration validation, `pnpm dev` and `pnpm smoke` passed. |
+| Browser and services | Headless Chrome rendered the React heading. The three local HTTP processes each returned their own health response. Stopped the development processes after verification. |
+| Storage smoke test | A disposable Compose project became healthy. PostgreSQL returned 1 from `SELECT 1` and Redis returned PONG. Removed the test containers and volumes. Redis warned about host memory overcommit. No host settings were changed. Restart durability and migrations remain untested. |
 
 ## Next session
 
-Start with [Phase 1 project setup](TASKS.md#phase-1-project-setup). Check repository eligibility, protect private files and scaffold the strict TypeScript workspaces. After [Phase 2 storage](TASKS.md#phase-2-database), test a shared sticky with two browsers and a REST caller in [Phase 3](TASKS.md#phase-3-crdt-foundation).
+[Phase 1](TASKS.md#phase-1-project-setup) still needs external decisions. No Git remote is configured, so public repository eligibility is unverified. Hosting and model provider selection are pending. The next local implementation task is [Phase 2 database migrations](TASKS.md#phase-2-database). The Compose smoke test covers only the first storage checkbox.
 
 For future entries, include date, commit, environment, completed task, command or scenario, observed outcome, remaining issue and next step. Keep local and deployed evidence separate.

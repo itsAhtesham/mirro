@@ -2,11 +2,11 @@
 
 ## Confirmed project standard
 
-Use strict TypeScript across the web app, API, sync server, AI worker, shared packages and tests. Each package will inherit a shared `tsconfig.base.json` with `strict: true`. Follow the [module boundaries](../AGENTS.md#typescript-and-module-boundaries) and check every workspace in CI.
+All workspaces and tests inherit strict TypeScript from `tsconfig.base.json`. The [root manifest](../package.json) pins pnpm and the development tools. Each app declares its runtime dependencies and `pnpm-lock.yaml` records the resolved versions. ESLint, Prettier, dependency-cruiser and Vitest run through `pnpm check`. Follow the [module boundaries](../AGENTS.md#typescript-and-module-boundaries).
 
 ## Proposed tools
 
-These are proposed defaults. The competition allows any stack. No versions, hosting provider or model provider have been selected. Pin versions and commit a lockfile when scaffolding.
+The scaffold uses pnpm workspaces, React, Vite, Fastify and Zod. Remaining choices below are proposed defaults. Hosting and model providers remain open.
 
 | Layer | Proposed choice | Reason and first check |
 | --- | --- | --- |

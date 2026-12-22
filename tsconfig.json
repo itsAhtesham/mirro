@@ -1,0 +1,12 @@
+{
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    "jsx": "react-jsx",
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "noEmit": true,
+    "paths": {
+      "@mirro/*": ["./packages/*/src/index"]
+    }
+  },
+  "include": ["apps/*/src", "apps/*/test", "packages/*/src", "packages/*/test", "tests", "scripts"]
+}

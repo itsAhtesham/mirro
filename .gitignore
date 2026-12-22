@@ -1,0 +1,25 @@
+# Personal captures and local configuration
+Screenshot from *.png
+.env
+.env.*
+!.env.example
+.npmrc
+.aws/
+.codex/
+.agents/
+*.pem
+*.key
+*.p12
+secrets/
+credentials.json
+
+# Build and test artifacts
+node_modules/
+.pnpm-store/
+dist/
+coverage/
+*.tsbuildinfo
+*.log
+playwright-report/
+test-results/
+.DS_Store

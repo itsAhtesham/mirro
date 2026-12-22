@@ -2,6 +2,10 @@
 
 The walkthrough counts for 50% of the final assessment. The three questions below come from S3. These are rehearsal notes for a proposed implementation. Replace design claims with code locations, recorded results and actual trade-offs before submission.
 
+## Current code to explain
+
+Start with the root `package.json`. The development script builds shared packages before launching the app and package watchers. Each Node service separates its Fastify factory in `src/app.ts` from socket binding in `src/main.ts`. This allows [health tests](../tests/services.test.ts) to exercise the routes without opening ports. A successful health response confirms the process is running. It says nothing about board synchronization or AI availability.
+
 ## Suggested rehearsal
 
 | Minutes | Demonstration |
