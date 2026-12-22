@@ -1,0 +1,17 @@
+import { StorageError } from '@mirro/database'
+
+export class Rejected extends Error {
+  constructor(
+    readonly status: number,
+    readonly code: string,
+  ) {
+    super(code)
+  }
+}
+
+export function failure(error: unknown) {
+  if (error instanceof Rejected) return error
+  if (error instanceof StorageError)
+    return new Rejected(error.code === 'BOARD_EDIT_DENIED' ? 403 : 409, error.code)
+  return new Rejected(500, 'SYNC_UNAVAILABLE')
+}

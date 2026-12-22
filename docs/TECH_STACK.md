@@ -6,7 +6,7 @@ All workspaces and tests inherit strict TypeScript from `tsconfig.base.json`. Th
 
 ## Proposed tools
 
-The scaffold uses pnpm workspaces, React, Vite, Fastify and Zod. The database package uses Drizzle with node-postgres. BullMQ is exercised by the storage integration test. Remaining choices below are proposed defaults. Hosting and model providers remain open.
+The scaffold uses pnpm workspaces, React, Vite, Fastify and Zod. The database package uses Drizzle with node-postgres. BullMQ is exercised by the storage integration test. The collaboration prototype uses Yjs, ws and Playwright. Remaining choices below are proposed defaults. Hosting and model providers remain open.
 
 | Layer | Proposed choice | Reason and first check |
 | --- | --- | --- |
@@ -14,7 +14,7 @@ The scaffold uses pnpm workspaces, React, Vite, Fastify and Zod. The database pa
 | Web | React, Vite, Tailwind CSS, shadcn/ui | Compose the workspace shell, dialogs and controls. Verify keyboard focus and accessible menus. |
 | Canvas | React Konva with a DOM text editor | Draw interactive shapes and connectors while retaining native text input. Benchmark viewport culling, text editing and zoom at 2,000 objects. |
 | Local UI | Zustand | Keep tool choice, viewport and selection separate from shared board data. Test independent selections. |
-| Collaboration | Yjs, Hocuspocus candidate, IndexedDB via y-indexeddb | Model fields separately and cache offline state. Prototype write interception, permission checks, persistence before broadcast and reconnect. If the server adapter cannot enforce ordering, use a smaller WebSocket adapter with Yjs sync messages. |
+| Collaboration | Yjs and ws, proposed IndexedDB via y-indexeddb | The [local adapter](CRDT.md#phase-3-prototype) gives the writer control over admission, persistence and delivery. Test persistent offline storage in Phase 9. |
 | API | Node.js, Fastify, Zod | Reuse validated request schemas. Assert exact evaluation payloads in contract tests. |
 | Identity | Short-lived bearer tokens, server-side membership checks and a maintained password hashing library | Support evaluator tokens and revocation. Test role changes on open connections. |
 | Storage | PostgreSQL and Drizzle ORM | Couple update appends, sequence checks and undo records transactionally. Test migrations and snapshot replay. |
@@ -25,4 +25,4 @@ The scaffold uses pnpm workspaces, React, Vite, Fastify and Zod. The database pa
 
 ## Decisions to defer
 
-Prove the sync and undo model before committing to the WebSocket adapter. Select hosting after checking support for persistent connections, durable storage and a background worker. Choose export and voice libraries after testing representative boards and target browsers. See [architecture](ARCHITECTURE.md) for service boundaries.
+Test undo and benchmark the adapter with larger boards before deployment. Select hosting after checking support for persistent connections, durable storage and a background worker. Choose export and voice libraries after testing representative boards and target browsers. See [architecture](ARCHITECTURE.md) for service boundaries.

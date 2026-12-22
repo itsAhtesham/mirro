@@ -1,6 +1,19 @@
 # Collaboration and undo design
 
-The brief requires conflict-free realtime editing, offline merge, per-user undo and shared undoable AI changes. This proposal needs a multi-client prototype.
+The brief requires conflict-free realtime editing, offline merge, per-user undo and shared undoable AI changes. The prototype covers sticky edits and reconnect. Undo and persistent offline storage remain proposals.
+
+## Phase 3 prototype
+
+The [shared board](../packages/crdt/src/board.ts) maps UUIDs to nested Yjs maps. A drag commits geometry on release. Text edits preserve the common prefix and suffix, then change the middle of a shared `Y.Text`. The [unit tests](../packages/crdt/test/board.test.ts) cover concurrent insertions, same-field conflicts and Unicode.
+
+We chose a small [ws adapter](../apps/sync/src/sockets.ts) so the [writer](../apps/sync/src/writer.ts) controls when each update becomes visible. Hocuspocus remains untested. REST and socket operations share a queue for the board.
+
+1. Check the actor's role, generation for socket edits and any previous receipt. Create notes through REST. Socket edits may change existing notes.
+2. Apply the proposed change to a copy. Reject incomplete updates, foreign roots, replaced objects or text, formatting and invalid field values.
+3. Append the update in PostgreSQL with the expected head, generation and writer fence. The transaction rechecks membership. Only after commit does the writer replace the live document, broadcast to current members and acknowledge the sender.
+4. On reconnect the [browser](../apps/web/src/board/client.ts) merges the full server state and resends unacknowledged edits in order. A rejection stops replay. Copy unsaved text before leaving the tab.
+
+Copying the document on every edit and replaying the entire log at startup keeps the validation boundary easy to inspect. Measure both costs before scaling. The sections below describe the proposed extension to more tools, persistent caches, snapshots and undo.
 
 ## Document shape
 

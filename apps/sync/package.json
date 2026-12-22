@@ -10,6 +10,12 @@
   "dependencies": {
     "@mirro/config": "workspace:*",
     "@mirro/shared": "workspace:*",
-    "fastify": "5.12.10"
+    "fastify": "5.12.10",
+    "ws": "8.23.4",
+    "@mirro/crdt": "workspace:*",
+    "@mirro/database": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/ws": "8.18.2"
   }
 }

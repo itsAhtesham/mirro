@@ -1,0 +1,78 @@
+import { type ChildProcess, spawn } from 'node:child_process'
+import { once } from 'node:events'
+import { createServer } from 'node:net'
+import { setTimeout as delay } from 'node:timers/promises'
+
+async function freePort() {
+  const server = createServer()
+  server.listen(0, '127.0.0.1')
+  await once(server, 'listening')
+  const address = server.address()
+  server.close()
+  if (!address || typeof address === 'string') throw new Error('No free port')
+  return address.port
+}
+
+async function stop(child: ChildProcess) {
+  if (child.exitCode !== null || child.signalCode !== null) return
+  const exited = once(child, 'exit')
+  child.kill()
+  await exited
+}
+
+export async function withServers(
+  database: string,
+  run: (address: string, restart: () => Promise<void>) => Promise<void>,
+) {
+  const syncPort = await freePort()
+  const apiPort = await freePort()
+  const webPort = await freePort()
+  const env = {
+    ...process.env,
+    API_PORT: String(apiPort),
+    SYNC_PORT: String(syncPort),
+    DATABASE_URL: database,
+    MIRRO_DEMO: 'true',
+    NODE_ENV: 'test',
+  }
+  const children: ChildProcess[] = []
+  async function start(path: string, args: string[], port: number, health = '/health') {
+    const child = spawn(process.execPath, args, {
+      cwd: path,
+      env,
+      stdio: ['ignore', 'ignore', 'inherit'],
+    })
+    children.push(child)
+    for (let attempt = 0; attempt < 100; attempt++) {
+      if (child.exitCode !== null) break
+      const response = await fetch(`http://127.0.0.1:${port}${health}`).catch(() => null)
+      if (response?.ok) return child
+      await delay(100)
+    }
+    throw new Error(`Failed to start ${path}`)
+  }
+  try {
+    const sync = () => start('apps/sync', ['dist/main.js'], syncPort)
+    let writer = await sync()
+    await start('apps/api', ['dist/main.js'], apiPort)
+    await start(
+      'apps/web',
+      [
+        'node_modules/vite/bin/vite.js',
+        '--host',
+        '127.0.0.1',
+        '--port',
+        String(webPort),
+        '--strictPort',
+      ],
+      webPort,
+      '/',
+    )
+    await run(`http://127.0.0.1:${webPort}`, async () => {
+      await stop(writer)
+      writer = await sync()
+    })
+  } finally {
+    await Promise.all(children.map(stop))
+  }
+}

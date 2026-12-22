@@ -10,6 +10,10 @@ Trace [appendBoardUpdate](../packages/database/src/updates.ts) with two writers 
 
 For a role change, show the [revocation test](../packages/database/test/revocation.ts). When the downgrade holds the membership lock first, the waiting writer reads the committed viewer role and returns `BOARD_EDIT_DENIED`. When the authorized append holds the lock first, its edit commits before the downgrade. Later edits fail. The test observes PostgreSQL lock waits in both directions.
 
+For [Phase 3](CRDT.md#phase-3-prototype), follow a drag from the [sticky handle](../apps/web/src/board/sticky.tsx) to the [client queue](../apps/web/src/board/client.ts) and [board writer](../apps/sync/src/writer.ts). The browser shows its own change immediately. Other browsers receive it once PostgreSQL commits. A server restart rebuilds both the board and the receipts that keep retries from advancing the head twice.
+
+Run the [browser test](../tests/board.integration.ts). Explain why the offline suffix and online prefix both survive in `New Design brief`, while conflicting assignments to `x` produce a single value. Show the stale writer rejection and point out the cost of copying the document for every edit.
+
 ## Suggested rehearsal
 
 | Minutes | Demonstration |

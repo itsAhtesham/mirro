@@ -22,18 +22,21 @@
     "db:generate": "pnpm --filter @mirro/database generate",
     "db:migrate": "pnpm --filter @mirro/database migrate",
     "db:seed": "pnpm --filter @mirro/database seed",
-    "test:storage": "tsx --test tests/storage.integration.ts"
+    "test:storage": "tsx --test tests/storage.integration.ts",
+    "dev:board": "MIRRO_DEMO=true pnpm dev",
+    "test:board": "pnpm build && tsx --test tests/board.integration.ts"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",
+    "@mirro/config": "workspace:*",
     "@types/node": "22.20.8",
     "dependency-cruiser": "17.4.3",
     "eslint": "10.17.0",
+    "playwright": "1.66.1",
     "prettier": "3.10.3",
     "tsx": "4.23.16",
     "typescript": "6.0.3",
     "typescript-eslint": "8.77.0",
-    "vitest": "4.1.12",
-    "@mirro/config": "workspace:*"
+    "vitest": "4.1.12"
   }
 }

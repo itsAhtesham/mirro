@@ -6,7 +6,13 @@ The [Drizzle schema](../packages/database/src/schema.ts) and [initial migration]
 
 The [append transaction](../packages/database/src/updates.ts) locks the board and membership, checks owner or editor access, and compares the expected sequence, generation and writer fence. It inserts the binary update and advances the board head atomically. A concurrent writer with an outdated head must reload and restage. PostgreSQL rejects duplicate sequence numbers within a board generation and duplicate operation IDs across a board's generations.
 
-The caller must authenticate the actor and validate the update. The storage test uses opaque bytes. Phase 3 will connect Yjs and handle retries. Durable operation receipts must be in place before compaction removes old updates.
+The caller must authenticate the actor and validate the update. The storage test uses opaque bytes. The browser integration exercises the Yjs writer.
+
+## Phase 3 replay and retries
+
+The [third migration](../packages/database/migrations/0002_request_key.sql) adds a nullable `request_key` to preserve older rows. For new demo writes it holds a SHA-256 digest of the original socket bytes or the validated REST command. The [writer](../apps/sync/src/writer.ts) acknowledges a retry only when the operation ID, actor, kind and digest match a receipt. It checks current access first.
+
+[Replay](../packages/database/src/replay.ts) takes a shared board lock and checks that sequences in the active generation run from 1 to the recorded head. The writer rebuilds the document and receipts from these rows. Preserve receipts separately before compacting the log or switching generations in Phase 9.
 
 ## Phase 2.1 storage rules
 

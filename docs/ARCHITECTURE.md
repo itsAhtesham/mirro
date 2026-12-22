@@ -2,6 +2,8 @@
 
 The [brief](REQUIREMENTS.md) defines the required capabilities. This is a design to test. No services have been deployed.
 
+The [Phase 3 demo](../README.md#try-the-shared-board) runs one board locally. Vite forwards HTTP requests to the API and WebSocket connections to sync. The API forwards demo commands to the [same writer](../apps/sync/src/writer.ts) used by connected editors. The worker is outside this edit path. The broader boundaries below describe the target system.
+
 ## Boundaries
 
 ```text

@@ -59,13 +59,13 @@ Check a task only after verifying it. Finish a phase when its acceptance criteri
 
 **Depends on** [Phase 2.1](#phase-21-storage-hardening).
 
-- [ ] Define a shared Yjs board model with stable object IDs, independent geometry fields and collaborative text.
-- [ ] Build a minimal sticky-note editor and a REST caller using the same board writer.
-- [ ] Use isolated test principals with edit and read-only permissions. Validate socket updates before changing live state.
-- [ ] Persist accepted updates before acknowledgement and broadcast. Deduplicate retries and replay after restart.
-- [ ] Compare a concurrent move, text insertion and REST field change across two independent browsers.
-- [ ] Disconnect one client, edit both sides, reconnect and test same-field conflicts separately.
-- [ ] Document whether the proposed WebSocket adapter supports validation and ordered persistence.
+- [x] Define a shared Yjs board model with stable object IDs, independent geometry fields and collaborative text.
+- [x] Build a minimal sticky-note editor and a REST caller using the same board writer.
+- [x] Use isolated test principals with edit and read-only permissions. Validate socket updates before changing live state.
+- [x] Persist accepted updates before acknowledgement and broadcast. Deduplicate retries and replay after restart.
+- [x] Compare a concurrent move, text insertion and REST field change across two independent browsers.
+- [x] Disconnect one client, edit both sides, reconnect and test same-field conflicts separately.
+- [x] Document whether the proposed WebSocket adapter supports validation and ordered persistence.
 
 **Acceptance criteria** — Both clients and REST return identical object IDs and values after reconnect and server restart. Independent changes survive. A rejected edit leaves the live board and durable log unchanged. See [CRDT design](docs/CRDT.md).
 

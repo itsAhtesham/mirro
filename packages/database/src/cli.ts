@@ -47,6 +47,10 @@ export function seedDatabaseUrl(env: NodeJS.ProcessEnv, args: readonly string[])
   return connectionString
 }
 
+export function localDemoUrl(env: NodeJS.ProcessEnv) {
+  return seedDatabaseUrl(env, [])
+}
+
 export async function runCommand(
   command: 'migrate' | 'seed',
   action: (db: Database) => Promise<void>,

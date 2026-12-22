@@ -11,5 +11,9 @@
   "scripts": {
     "build": "tsc",
     "dev": "tsc --watch --preserveWatchOutput"
+  },
+  "dependencies": {
+    "yjs": "13.6.33",
+    "zod": "4.6.7"
   }
 }

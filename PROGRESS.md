@@ -1,6 +1,6 @@
 # Project status
 
-**23 December 2026 · Phase 2.1 verified locally.** All five storage review findings have regression coverage. The web preview and service health endpoints remain unchanged. Board editing, CRDT sync, deployment and live evaluation are pending.
+**23 December 2026 · Phase 3 verified locally.** Two browsers and REST can edit one shared sticky board, reconnect and recover committed edits after a sync restart. Authentication is next. Hosted CI, deployment and live evaluation remain pending.
 
 ## Documentation review
 
@@ -18,7 +18,7 @@ Use strict TypeScript throughout the application and tests. Follow the [modular 
 ## Open decisions
 
 - Confirm the portal deadline because the stated duration differs from the dates. Verify GitHub repository eligibility before publishing.
-- Test whether the selected sync adapter can validate and durably record each update before publication. Confirm the browser access flow for evaluation if additional portal instructions appear.
+- Benchmark the single writer with larger boards before deployment. Confirm the browser access flow for evaluation if additional portal instructions appear.
 - The proposed shared undo permits any current editor or owner to reverse a safe AI action. Read-only participants see the result. The screenshots do not settle later conflicting edits or grant viewers write access.
 - Choose credentials, provider and host before the live AI test. Do not record secrets here.
 
@@ -59,8 +59,18 @@ Reviewed the storage changes following `dd1a3d1`. A clean staged export on Node 
 - **P3 · Email keys.** The new migration and TypeScript helper reject invalid whitespace and prevent normalized duplicates. Existing databases with invalid rows require review before applying the migration.
 - **P3 · Storage errors.** Tests assert typed denial, stale revision and duplicate operation codes, including a retry with an old head. Phase 3 still needs to verify actor and payload for idempotent success.
 
+## Phase 3 review and verification · 23 December 2026
+
+Reviewed the changes following `598d49e`. A clean export of the staged code on Node 22.18.0 passed `pnpm install --offline --frozen-lockfile`, `pnpm check` (46 tests), `pnpm test:storage` and `pnpm exec tsx --test tests/board.integration.ts`. The browser test used local Chrome, disposable Docker services and the built API and sync processes. Drizzle reported no schema drift.
+
+- **Concurrent edits.** Two independent browser contexts and REST agreed on the sticky ID, position (70, 40), width 280 and text `Design`. Offline and online insertions merged into `New Design brief`. The result survived a sync restart and page reload. Conflicting moves converged to one coordinate with two new log entries.
+- **Rejections and retries.** Viewer writes, invalid updates and conflicting operation IDs left the board and log unchanged. Advancing the writer fence forced a valid PATCH to fail with 409. Both browsers and REST retained width 280. After restart, replaying accepted REST and socket operations left the head unchanged.
+- **P2 · Offline detection, fixed.** In the first browser run, disabling networking left the existing socket open and the editor never showed Offline. The client now closes that socket on the offline event and reconnects on the online event. The browser regression waits for Offline before typing and compares both replicas after reconnect.
+- **Local launch.** Started `pnpm dev:board` against a disposable database. Early probes ran before the API was listening. Once the services started, `pnpm smoke` passed. A 390-pixel-wide viewer received the owner's text with creation, movement and editing disabled.
+- **Scope.** The [demo](README.md#try-the-shared-board) uses selectable fixture identities on one local board. The [ws adapter](docs/CRDT.md#phase-3-prototype) stages a full copy per edit. Unacknowledged edits disappear if the tab closes. Persistent offline storage, snapshots and compaction belong to Phase 9. No hosted checks ran.
+
 ## Next session
 
-Start [Phase 3](TASKS.md#phase-3-crdt-foundation) with a Yjs sticky note. Use the storage transaction for authorized updates and compare two browsers and a REST caller across reconnect and restart. Add idempotent retry handling before relying on duplicate delivery.
+Start [Phase 4](TASKS.md#phase-4-authentication) with validated registration and password hashing. Test session expiry and logout on HTTP and already-open sockets.
 
 For future entries, include date, commit, environment, completed task, command or scenario, observed outcome, remaining issue and next step. Keep local and deployed evidence separate.

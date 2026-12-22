@@ -1,18 +1,12 @@
+import { fixture } from './fixtures.js'
 import { normalizeEmail } from './email.js'
 import { runCommand } from './cli.js'
-import { boardMembers, boardRole, boards, users, workspaceMembers, workspaces } from './schema.js'
+import { boardMembers, boards, users, workspaceMembers, workspaces } from './schema.js'
 
 await runCommand('seed', async (db) => {
   await db.transaction(async (tx) => {
-    for (const team of [1, 2]) {
-      // Stable fixture IDs allow repeat runs without resetting roles, edits or titles.
-      const fixtureId = (slot: number) => `00000000-0000-4000-8000-0000000000${team}${slot}`
-      const workspaceId = fixtureId(1)
-      const boardId = fixtureId(2)
-      const members = boardRole.enumValues.map((role, i) => ({
-        userId: fixtureId(i + 3),
-        role,
-      }))
+    for (const team of [1, 2] as const) {
+      const { workspaceId, boardId, members } = fixture(team)
       const owner = members.find((member) => member.role === 'owner')
       if (!owner) throw new Error('Missing owner role')
 

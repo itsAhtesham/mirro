@@ -15,6 +15,13 @@
       "when": 1797970577279,
       "tag": "0001_canonical_email",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797971001206,
+      "tag": "0002_request_key",
+      "breakpoints": true
     }
   ]
 }

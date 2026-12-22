@@ -1,2 +1,2 @@
-// Phase 3 will expose shared document operations here.
-export {}
+export { Board } from './board.js'
+export * from './protocol.js'

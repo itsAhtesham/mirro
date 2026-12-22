@@ -116,6 +116,7 @@ export const boardUpdates = pgTable(
       .notNull()
       .references(() => users.id),
     origin: text('origin').notNull(),
+    requestKey: text('request_key'),
     payload: binary('payload').notNull(),
     createdAt: createdAt(),
   },

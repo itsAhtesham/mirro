@@ -2,7 +2,7 @@
 
 Mirro is a planned realtime collaborative whiteboard for the India AI Open Round 2 Full Stack Developer challenge at the Scale level. Teams will be able to sketch systems, group ideas and turn a discussion into action items on a shared canvas.
 
-**Status · Local storage foundation.** The React preview and three service health endpoints run locally. PostgreSQL migrations, development fixtures and a Redis queue test are available. Board editing, realtime sync and AI processing are still planned.
+**Status · Local collaboration prototype.** Two browsers and a REST client can edit the same sticky note. PostgreSQL stores accepted Yjs changes for replay after a sync restart. Authentication, the full canvas, evaluation hooks and AI features are still planned.
 
 ## Run locally
 
@@ -17,12 +17,22 @@ Open [the preview](http://localhost:5173). In a second terminal run `pnpm smoke`
 
 | Workspace | Local endpoint | Current responsibility |
 | --- | --- | --- |
-| apps/web | http://localhost:5173 | Vite and React preview |
-| apps/api | http://127.0.0.1:4100/health | API process health |
-| apps/sync | http://127.0.0.1:4101/health | Sync process health |
+| apps/web | http://localhost:5173 | React preview or sticky board |
+| apps/api | http://127.0.0.1:4100/health | Health and optional demo REST forwarding |
+| apps/sync | http://127.0.0.1:4101/health | Health and optional Yjs board writer |
 | apps/worker | http://127.0.0.1:4102/health | Worker process health |
 
 To change server ports, copy `.env.example` to `.env` and edit the relevant port values. Restart development processes after changing them. The config package validates each service's own port. Shared response types live in `packages/shared`, React components in `packages/ui` and typed storage operations in `packages/database`.
+
+### Try the shared board
+
+Complete [local storage setup](#optional-local-storage) below, including migrations and seeding. Stop any existing preview and run `pnpm dev:board`. This enables `MIRRO_DEMO=true` for one seeded board. Keep it on your machine. Anyone with access to the demo can select the owner role.
+
+1. Open the [owner](http://localhost:5173/) and [editor](http://localhost:5173/?role=editor) in separate browser windows. Use the [viewer](http://localhost:5173/?role=viewer) to check read-only access.
+2. Click **Sticky note** as owner. Drag its top edge or focus the handle and use arrow keys. Type in the same note as editor.
+3. Take the editor offline, edit the existing note in both windows and reconnect. Wait for **Live** before closing or refreshing. Pending edits exist only in the open tab. Creating notes requires a connection.
+
+Run `pnpm test:board` with Docker Compose and Google Chrome installed for the [isolated browser test](docs/TESTING.md#board-integration). It creates its own database and needs no local credentials.
 
 ### Checks
 
@@ -53,7 +63,7 @@ Seeding accepts `localhost`, `127.0.0.1` and `[::1]` by default. For an intentio
 - Object discussions with mentions and notifications.
 - An AI facilitator that clusters sticky notes, converts prompts to editable diagrams and summarises the board with action items. Each result should sync and support undo.
 
-The proposed implementation uses a React canvas, a Node.js API, a Yjs sync service and an asynchronous AI worker. PostgreSQL stores durable state and Redis carries background jobs. The first prototype will test how two browser clients and a REST caller edit the same board during a disconnect.
+The proposed implementation uses a React canvas, a Node.js API, a Yjs sync service and an asynchronous AI worker. PostgreSQL stores durable state and Redis carries background jobs.
 
 ## Documentation
 

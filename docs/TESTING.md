@@ -1,6 +1,6 @@
 # Verification plan
 
-`pnpm test` covers the preview markup, HTTP health responses and port validation. With `pnpm dev` running, use `pnpm smoke` to probe the four processes. The feature checks below are planned. Use the [rubric](REQUIREMENTS.md) to review live evidence. Each run should identify the commit, environment, time, client count, fixture, expected result, observed result and sanitized evidence.
+`pnpm test` covers the preview, health endpoints, configuration, storage helpers and Yjs model. With `pnpm dev` running, use `pnpm smoke` to probe the four processes. Use the [rubric](REQUIREMENTS.md) to review live evidence. Each run should identify the commit, environment, time, client count, fixture, expected result, observed result and sanitized evidence.
 
 ## Storage integration
 
@@ -10,6 +10,15 @@ Run `pnpm test:storage` separately from `pnpm check`. The [integration test](../
 2. Check duplicate memberships, unauthorized writers, stale revisions and duplicate updates. Assert stable storage codes and verify failed writes leave the head unchanged.
 3. Race two authorized writes at one revision. Expect one commit and one stale revision error.
 4. Enqueue a BullMQ job and replace both containers with their volumes retained. Verify the original bytes and head. Race a downgrade and an append in both orders using [observed lock waits](../packages/database/test/revocation.ts). Then consume the job and check its result. The test removes its own volumes in cleanup.
+
+## Board integration
+
+Run `pnpm test:board` with Docker Compose and Google Chrome installed. CI installs Playwright Chromium and runs the [browser test](../tests/board.integration.ts) after the workspace build. The test starts Vite, API and sync on temporary ports and uses the same [disposable storage fixture](../tests/storage-fixture.ts) as the database suite.
+
+1. Open independent owner and editor browser contexts. Drag a sticky, edit its text and PATCH its width concurrently. Compare the rendered notes and REST result.
+2. Reject missing credentials, viewer writes, malformed changes and mismatched retries. Confirm the log head and visible state are unchanged.
+3. Disconnect the editor, append text locally and prepend text as owner. Reconnect and verify both edits survive. Change the writer fence and verify a valid PATCH now fails without publishing.
+4. Restart sync, retry saved REST and socket requests, reload a browser and compare the board again. Finally change the same coordinate from disconnected replicas and require both clients to agree with REST on one of the two values.
 
 ## Evaluation contract
 
