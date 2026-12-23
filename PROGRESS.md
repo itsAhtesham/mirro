@@ -1,6 +1,6 @@
 # Project status
 
-**23 December 2026 · Phase 4.1 verified locally.** Users can register, sign in, edit a private sticky board and sign out during a sync outage. Shared workspaces are next. Hosted CI, deployment and live evaluation remain pending.
+**23 December 2026 · Phase 5 verified locally.** Workspaces, boards, invitations, session restoration and live roles are available in account mode. The canvas engine is next. Hosted CI, deployment and live evaluation remain pending.
 
 ## Documentation review
 
@@ -13,11 +13,11 @@
 
 ## Confirmed engineering standard
 
-Use strict TypeScript throughout the application and tests. Follow the [modular coding conventions](AGENTS.md). All workspaces inherit the strict compiler settings. The GitHub Actions workflow is configured and its commands have run locally. No hosted CI run has been observed.
+Use strict TypeScript throughout the application and tests. Follow the [modular coding conventions](AGENTS.md). All workspaces inherit the strict compiler settings. The GitHub Actions workflow stays local and is excluded from the published branch. No hosted CI run has been observed.
 
 ## Open decisions
 
-- Confirm the portal deadline because the stated duration differs from the dates. Verify GitHub repository eligibility before publishing.
+- Confirm the portal deadline because the stated duration differs from the dates. The public repository was created after the captured unlock date. Check any additional eligibility rules before submission.
 - Benchmark the single writer with larger boards before deployment. Confirm the browser access flow for evaluation if additional portal instructions appear.
 - The proposed shared undo permits any current editor or owner to reverse a safe AI action. Read-only participants see the result. The screenshots do not settle later conflicting edits or grant viewers write access.
 - Choose credentials, provider and host before the live AI test. Do not record secrets here.
@@ -97,8 +97,18 @@ Reviewed changes following `a3a6658`. A clean export of the staged code on Node 
 - **Sign-out.** Stopped sync while leaving the API available. Cancelling sign-out and a simulated logout 503 preserved the draft and active session. A confirmed retry revoked the session. After restart and sign-in the board showed the previously saved text. Vite reported an expected refused socket connection during the outage.
 - **Deferred.** The local Vite proxy shared a throttle allowance between two source IPs. Verify trusted forwarding and independent limits with the deployment proxy in Phase 8. Credentials and unsaved work remain in memory. No hosted checks ran.
 
+## Phase 5 review and verification · 23 December 2026
+
+Reviewed changes following `fb34cba`. A clean staged export on Node 22.18.0 passed the offline frozen install and `pnpm check` with 73 tests. Drizzle generation found no schema drift after migration 0004. All four suites passed via `pnpm exec tsx --test --test-concurrency=2 tests/*.integration.ts` with temporary Docker storage and Chrome. Vite reported an expected socket refusal during the deliberate authentication outage.
+
+- **Access.** Four Chrome contexts registered independent accounts. The [workspace suite](tests/workspaces.integration.ts) exercised owner, editor, commenter and viewer access, denied cross-board reads, rejected last-owner demotion and confirmed login after transferring the only owned board.
+- **Sharing.** Tested signup through a link, duplicate membership, spent and expired links, competition between acceptance and revocation, and owner-only role controls. Inspected the desktop dashboard and phone-width Share dialog and revoked an invitation from the browser.
+- **Collaboration.** The downgraded browser stayed connected and received the owner's next edit. A denied HTTP write and an edit from the original socket left the revision unchanged. A disconnected editor retained an unsent text draft after reconnecting as a viewer. All four accounts saw the same text after sync restarted.
+- **Sessions.** Refresh reopened the active board. Expired and revoked sessions returned to sign-in. A mismatched restore origin returned 403.
+- **Scope.** Only the workspace creator adds boards. Single-use invitations expire after seven days. Revocation covers pending invitations. Accepted members can change roles through an owner. Commenters have read access until discussions are implemented. Draft recovery remains limited to an open tab. Hosted checks remain pending.
+
 ## Next session
 
-Start [Phase 5](TASKS.md#phase-5-workspaces) with a dashboard for the personal workspace and boards. Extend access to all four roles, share links and live role changes.
+Start [Phase 6](TASKS.md#phase-6-canvas-engine) with the board viewport, coordinate transforms, selection and resize handles.
 
 For future entries, include date, commit, environment, completed task, command or scenario, observed outcome, remaining issue and next step. Keep local and deployed evidence separate.

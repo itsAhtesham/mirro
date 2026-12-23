@@ -142,3 +142,23 @@ export const sessions = pgTable(
     check('session_digest', sql`${t.digest} ~ '^[0-9a-f]{64}$'`),
   ],
 )
+
+export const shareLinks = pgTable(
+  'share_links',
+  {
+    id: id(),
+    boardId: uuid('board_id')
+      .notNull()
+      .references(() => boards.id, { onDelete: 'cascade' }),
+    digest: text('digest').notNull().unique(),
+    role: boardRole('role').notNull(),
+    expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+    revokedAt: timestamp('revoked_at', { withTimezone: true }),
+    acceptedAt: timestamp('accepted_at', { withTimezone: true }),
+  },
+  (t) => [
+    index('links_by_board').on(t.boardId),
+    check('link_role', sql`${t.role} <> 'owner'`),
+    check('link_digest', sql`${t.digest} ~ '^[0-9a-f]{64}$'`),
+  ],
+)

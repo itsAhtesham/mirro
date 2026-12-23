@@ -17,7 +17,7 @@ Serve the built web app over HTTPS. Route `/api/` to the API and `/sync/` to a p
 | AI_PROVIDER, AI_MODEL, AI_API_KEY | Worker configuration and provider credential |
 | EVAL_ENABLED | Enable required test hooks on the submission deployment |
 
-Keep real values in the host's secret store. Exclude screenshots, credentials and bearer tokens from Git, build output and logs. Do not expose private configuration in the frontend bundle. Opaque sessions require no signing secret. Before deployment, verify the exact public origin, proxy client addresses and registration and login throttling behind the TLS proxy. The local limits count requests by IP in one API process.
+Keep real values in the host's secret store. Exclude screenshots, credentials and bearer tokens from Git, build output and logs. Do not expose private configuration in the frontend bundle. Opaque sessions require no signing secret. Before deployment, verify the exact public origin, proxy client addresses and registration and login throttling behind the TLS proxy. The local limits count requests by IP in one API process. Preserve the browser Origin and Set-Cookie headers through the proxy. Verify session restoration over HTTPS after refresh, and confirm that revoked cookies fail. Exclude Cookie headers and invitation bodies from request logs.
 
 ## Release sequence
 

@@ -6,20 +6,24 @@ import {
   findAccount,
   registerAccount,
   resolveSession,
+  restoreSession,
   revokeSession,
   startSession,
   type Database,
 } from '@mirro/database'
 import { hashPassword, verifyPassword } from './password.js'
+import { browserToken, sessionCookie } from './cookie.js'
 
-export async function installAuth(app: FastifyInstance, db: Database) {
+export async function installAuth(app: FastifyInstance, db: Database, origin: string) {
   await app.register(rateLimit, { global: false })
   const credentials = {
     bodyLimit: 4096,
     config: { rateLimit: { max: 20, timeWindow: '1 minute' } },
   }
-  app.addHook('onRequest', async (_request, reply) => {
+  app.addHook('onRequest', async (request, reply) => {
     reply.header('Cache-Control', 'no-store')
+    if (request.headers.origin && request.headers.origin !== origin)
+      return reply.code(403).send({ error: 'INVALID_ORIGIN' })
   })
   // Database errors can contain query parameters. Keep them out of responses and logs.
   app.setErrorHandler((error, _request, reply) => {
@@ -47,6 +51,8 @@ export async function installAuth(app: FastifyInstance, db: Database) {
       passwordHash: await hashPassword(password),
     })
     if (!session) return reply.code(409).send({ error: 'EMAIL_UNAVAILABLE' })
+    if (request.headers.origin === origin)
+      reply.header('Set-Cookie', sessionCookie(origin, session.token, session.expiresAt))
     return reply.code(201).send(session)
   })
 
@@ -57,7 +63,18 @@ export async function installAuth(app: FastifyInstance, db: Database) {
     const valid = await verifyPassword(account?.passwordHash, parsed.data.password)
     if (!account || !valid) return reply.code(401).send({ error: 'INVALID_CREDENTIALS' })
     const { id, email, displayName } = account
-    return startSession(db, { id, email, displayName })
+    const session = await startSession(db, { id, email, displayName })
+    if (request.headers.origin === origin)
+      reply.header('Set-Cookie', sessionCookie(origin, session.token, session.expiresAt))
+    return session
+  })
+
+  app.post('/restore', async (request, reply) => {
+    if (request.headers.origin !== origin) return reply.code(403).send({ error: 'INVALID_ORIGIN' })
+    const token = browserToken(request.headers.cookie)
+    const session = token && (await restoreSession(db, token))
+    if (!session) return reply.code(401).send({ error: 'UNAUTHORIZED' })
+    return session
   })
 
   app.get('/me', async (request, reply) => {
@@ -69,8 +86,10 @@ export async function installAuth(app: FastifyInstance, db: Database) {
 
   app.post('/logout', async (request, reply) => {
     const token = bearerToken(request.headers.authorization)
-    if (!token || !(await revokeSession(db, digestToken(token))))
-      return reply.code(401).send({ error: 'UNAUTHORIZED' })
+    const revoked = token && (await revokeSession(db, digestToken(token)))
+    if (token && token === browserToken(request.headers.cookie))
+      reply.header('Set-Cookie', sessionCookie(origin, '', new Date(0).toISOString()))
+    if (!revoked) return reply.code(401).send({ error: 'UNAUTHORIZED' })
     return reply.code(204).send()
   })
 }

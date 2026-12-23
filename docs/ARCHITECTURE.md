@@ -6,7 +6,9 @@ The [Phase 3 demo](../README.md#try-the-shared-board) runs one board locally. Vi
 
 ## Boundaries
 
-Phase 4 adds an account mode. The API creates one private workspace and board during registration. The [sync access check](../apps/sync/src/access.ts) verifies the session and membership before loading a board. Concurrent first joins share one writer per board in the sync process. The local demo runs separately and can only open its fixture board. Managing memberships and additional workspaces follows in Phase 5.
+Phase 4 adds an account mode. The API creates one private workspace and board during registration. The [sync access check](../apps/sync/src/access.ts) verifies the session and membership before loading a board. Concurrent first joins share one writer per board in the sync process. The local demo runs separately and can only open its fixture board.
+
+Phase 5 adds a [dashboard](../apps/web/src/workspaces/dashboard.tsx). The API handles workspace creation, board lists and invitation acceptance in session-checked transactions. It forwards member role changes to the same sync process as board edits. The writer orders permission changes with joins and edits, then sends a fresh state to every connected session of the affected member. This assumes one active writer per board.
 
 ```text
 Browser ── HTTPS ── API ─────────────── PostgreSQL (access, comments, jobs)

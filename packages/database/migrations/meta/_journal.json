@@ -29,6 +29,13 @@
       "when": 1797973147909,
       "tag": "0003_account_sessions",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1798009776432,
+      "tag": "0004_share_links",
+      "breakpoints": true
     }
   ]
 }

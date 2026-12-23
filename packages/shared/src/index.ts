@@ -6,3 +6,4 @@ export interface Health {
 }
 export * from './auth.js'
 export * from './demo.js'
+export * from './workspaces.js'

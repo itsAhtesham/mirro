@@ -1,5 +1,11 @@
 # Storage and recovery design
 
+## Phase 5 sharing
+
+The [share link migration](../packages/database/migrations/0004_share_links.sql) stores the digest of a random 32-byte token. A constraint excludes owner grants. [Acceptance and revocation](../packages/database/src/sharing.ts) both conditionally update the same unexpired, unused row. Accepting adds workspace and board membership in the same transaction. A duplicate membership rolls back the claim. Access to other boards requires its own grant.
+
+Role management takes a board row lock before checking owner membership and counting the remaining owners. This serializes competing demotions. The grant remains outside Yjs and an access change leaves the board revision untouched.
+
 ## Phase 4 sessions
 
 The [sessions migration](../packages/database/migrations/0003_account_sessions.sql) stores the SHA-256 digest of a random 32-byte bearer token, its user and timestamps. PostgreSQL sets the one-hour expiration. Logout deletes the session row. Subsequent sign-ins remove expired rows for that account. [Registration](../packages/database/src/accounts.ts) inserts the user, private workspace, board, memberships and session in one transaction. The unique email constraint settles racing registrations.

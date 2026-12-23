@@ -26,6 +26,7 @@ export function sockets(app: FastifyInstance, authorize: Authorize, origin: stri
       else send({ kind: 'update', data: data.toString('base64') })
     }
     const timer = setTimeout(() => ws.close(1013, 'Join timed out'), 5000)
+    let joined = false
     let expiry: NodeJS.Timeout | undefined
     ws.on('error', () => ws.terminate())
     ws.on('close', () => {
@@ -46,15 +47,17 @@ export function sockets(app: FastifyInstance, authorize: Authorize, origin: stri
           if (message.kind === 'join' && !connection) {
             connection = await authorize(board, message.token)
             const { writer, actor } = connection
-            await writer.join(actor, publish, (data, generation, editable) => {
+            await writer.join(actor, publish, (data, generation, role) => {
               if (ws.readyState !== WebSocket.OPEN) throw new Rejected(400, 'CLOSED')
+              joined = true
               clearTimeout(timer)
+              clearTimeout(expiry)
               if (actor.expiresAt)
                 expiry = setTimeout(
                   () => fail('UNAUTHORIZED'),
                   Math.max(0, actor.expiresAt.getTime() - Date.now()),
                 )
-              send({ kind: 'state', data: data.toString('base64'), generation, editable })
+              send({ kind: 'state', data: data.toString('base64'), generation, role })
             })
           } else if (message.kind === 'edit' && connection) {
             await connection.writer.write(connection.actor, message.id, {
@@ -66,7 +69,13 @@ export function sockets(app: FastifyInstance, authorize: Authorize, origin: stri
           } else throw new Rejected(401, 'JOIN_REQUIRED')
         })
         .catch((error: unknown) => {
-          fail(error instanceof SyntaxError ? 'INVALID_MESSAGE' : failure(error).code)
+          const code = error instanceof SyntaxError ? 'INVALID_MESSAGE' : failure(error).code
+          // An in-flight edit may arrive after the viewer state. Keep its read subscription.
+          if (code === 'BOARD_EDIT_DENIED' && joined && connection?.actor.sessionDigest) {
+            send({ kind: 'error', code })
+            return
+          }
+          fail(code)
         })
     })
   }

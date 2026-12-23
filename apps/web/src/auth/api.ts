@@ -44,3 +44,13 @@ export async function signOut(token: string) {
     return false
   }
 }
+
+export async function restore() {
+  const response = await fetch('/api/auth/restore', {
+    method: 'POST',
+    signal: AbortSignal.timeout(8000),
+  })
+  if (response.status === 401) return
+  if (!response.ok) throw new Error('Session unavailable')
+  return accountSession.parse(await response.json())
+}

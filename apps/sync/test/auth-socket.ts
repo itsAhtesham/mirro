@@ -39,7 +39,7 @@ export async function exerciseSocket(
       return
     }
     assert.equal(message.kind, 'state')
-    assert.equal(message.editable, true)
+    assert.equal(message.role, 'owner')
     const doc = new Board()
     doc.apply(Buffer.from(message.data, 'base64'))
     const [note] = doc.notes()
@@ -54,6 +54,49 @@ export async function exerciseSocket(
     })
     assert.equal(response.kind, 'error')
     assert.equal(response.code, expected)
+  } finally {
+    socket.close()
+  }
+}
+
+// Hold the original socket across the role change and send a real Yjs edit.
+export async function checkReadOnlySocket(
+  origin: string,
+  board: string,
+  token: string,
+  role: string,
+  downgrade?: () => Promise<void>,
+) {
+  const socket = new WebSocket(origin.replace('http:', 'ws:') + '/sync/' + board, {
+    origin,
+    handshakeTimeout: 5000,
+  })
+  try {
+    await once(socket, 'open')
+    const state = await exchange(socket, { kind: 'join', token })
+    assert.equal(state.kind, 'state')
+    assert.equal(state.role, role)
+    const doc = new Board()
+    doc.apply(Buffer.from(state.data, 'base64'))
+    const [note] = doc.notes()
+    assert.ok(note)
+    if (downgrade) {
+      const changed = once(socket, 'message', { signal: AbortSignal.timeout(5000) })
+      await downgrade()
+      const [data] = await changed
+      assert.ok(Buffer.isBuffer(data))
+      const next = serverMessage.parse(JSON.parse(data.toString()))
+      assert.equal(next.kind, 'state')
+      assert.equal(next.role, 'viewer')
+    }
+    const data = Buffer.from(doc.patch(note.id, { text: 'Forbidden' })).toString('base64')
+    const denied = await exchange(socket, {
+      kind: 'edit',
+      id: randomUUID(),
+      generation: state.generation,
+      data,
+    })
+    assert.deepEqual(denied, { kind: 'error', code: 'BOARD_EDIT_DENIED' })
   } finally {
     socket.close()
   }

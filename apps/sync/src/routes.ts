@@ -1,3 +1,4 @@
+import { changeRole, resourceId } from '@mirro/shared'
 import { randomUUID } from 'node:crypto'
 import type { FastifyInstance } from 'fastify'
 import { noteInput, notePatch, objectId, operationId } from '@mirro/crdt'
@@ -41,5 +42,16 @@ export function installBoards(app: FastifyInstance, authorize: Authorize, origin
     await writer.write(actor, id, { kind: 'patch', id: target.data, changes: changes.data })
     return { id: target.data }
   })
+  app.patch<{ Params: { board: string; user: string } }>(
+    '/api/boards/:board/members/:user',
+    async (req, reply) => {
+      const { writer, actor } = await auth(req.params.board, req.headers.authorization)
+      const input = changeRole.safeParse(req.body)
+      const user = resourceId.safeParse(req.params.user)
+      if (!input.success || !user.success) throw new Rejected(400, 'INVALID_ROLE')
+      await writer.changeRole(actor, user.data, input.data.role)
+      return reply.code(204).send()
+    },
+  )
   sockets(app, authorize, origin)
 }

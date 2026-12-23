@@ -21,6 +21,7 @@ export function registerBoards(app: FastifyInstance, port: number, demo: boolean
     }
     try {
       const result = await fetch(`http://127.0.0.1:${port}${request.url}`, options)
+      if (result.status === 204) return reply.code(204).send()
       return reply
         .code(result.status)
         .type('application/json')

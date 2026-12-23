@@ -1,8 +1,8 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import { minimumPasswordLength, maximumPasswordLength, type AccountSession } from '@mirro/shared'
 import { MirroMark } from '@mirro/ui'
-import { BoardScreen } from '../board/board-screen.js'
-import { signIn, signOut } from './api.js'
+import { Home } from '../workspaces/home.js'
+import { restore, signIn, signOut } from './api.js'
 import './style.css'
 
 export function Accounts() {
@@ -10,6 +10,29 @@ export function Accounts() {
   const [register, setRegister] = useState(false)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+
+  const [checking, setChecking] = useState(true)
+  useEffect(() => {
+    let active = true
+    restore()
+      .then((saved) => {
+        if (active) setSession(saved)
+      })
+      .catch(() => {
+        if (active) setError('Could not check your session. Please try signing in.')
+      })
+      .finally(() => {
+        if (active) setChecking(false)
+      })
+    return () => {
+      active = false
+    }
+  }, [])
+  function clearSession() {
+    history.replaceState(null, '', location.pathname)
+    setSession(undefined)
+    setRegister(false)
+  }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -23,12 +46,12 @@ export function Accounts() {
   }
   async function logout() {
     if (!session || !(await signOut(session.token))) return false
-    setSession(undefined)
-    setRegister(false)
+    clearSession()
     return true
   }
   const submitLabel = register ? 'Create account' : 'Sign in'
-  if (session) return <BoardScreen identity={session} signOut={logout} />
+  if (checking) return <main>Opening Mirro…</main>
+  if (session) return <Home session={session} signOut={logout} expired={clearSession} />
 
   return (
     <main className="accounts">
@@ -66,7 +89,9 @@ export function Accounts() {
           </div>
           <h1>{register ? 'Create your account' : 'Welcome back'}</h1>
           <p>
-            {register ? 'Start with a private whiteboard.' : 'Sign in to open your whiteboard.'}
+            {location.hash.startsWith('#invite=')
+              ? 'Sign in or create an account to accept your board invitation.'
+              : 'Open your workspaces and shared boards.'}
           </p>
           {register && (
             <label>

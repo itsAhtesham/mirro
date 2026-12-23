@@ -1,4 +1,4 @@
-import { demoSession, type DemoRole } from '@mirro/shared'
+import { canEdit, type Role, demoSession, type DemoRole } from '@mirro/shared'
 import { Board, InvalidPatch, serverMessage, type Note, type Patch } from '@mirro/crdt'
 import { createRequest, isTemporary, requestTimeoutMs, submitCreation } from './requests.js'
 
@@ -10,6 +10,8 @@ export interface View {
   notes: Note[]
   editable: boolean
   status: 'Expired' | 'Connecting' | 'Live' | 'Saving' | 'Offline' | 'Rejected'
+  role: Role | null
+  draft: Note[]
   pending: number
 }
 
@@ -17,8 +19,10 @@ const decode = (data: string) => Uint8Array.from(atob(data), (char) => char.char
 const encode = (data: Uint8Array) => btoa(String.fromCharCode(...data))
 
 export class BoardClient {
-  private readonly doc = new Board()
-  private readonly pending = new Map<string, string>()
+  private doc = new Board()
+  private role: Role | null = null
+  private draft: Note[] = []
+  private readonly pending = new Map<string, { frame: string; noteId: string }>()
   private socket?: WebSocket
   private notes: Note[] = []
   private version = 0
@@ -49,6 +53,8 @@ export class BoardClient {
   private publish() {
     this.render({
       notes: this.notes,
+      role: this.role,
+      draft: this.draft,
       editable: this.editable,
       status: this.status(),
       pending: this.pending.size,
@@ -79,6 +85,10 @@ export class BoardClient {
         reconnectDelay(this.attempts++),
       )
     }
+  }
+
+  expire() {
+    this.reject(true)
   }
 
   offline() {
@@ -127,12 +137,20 @@ export class BoardClient {
             case 'state':
               if (this.generation && this.generation !== message.generation) return this.reject()
               this.generation = message.generation
-              this.editable = message.editable
-              if (!this.editable && this.pending.size) return this.reject()
+              this.role = message.role
+              this.editable = canEdit(message.role)
+              if (!this.editable && this.pending.size) {
+                // An optimistic Yjs update cannot be undone by merging the server snapshot.
+                const changed = new Set(Array.from(this.pending.values(), (edit) => edit.noteId))
+                this.draft = this.notes.filter((note) => changed.has(note.id))
+                this.pending.clear()
+                this.beforeRemoteEdit = null
+                this.doc = new Board()
+              }
               this.apply(message.data)
               this.connected = true
               if (!this.pending.size) this.attempts = 0
-              for (const frame of this.pending.values()) socket.send(frame)
+              for (const { frame } of this.pending.values()) socket.send(frame)
               break
             case 'update':
               this.apply(message.data)
@@ -143,6 +161,7 @@ export class BoardClient {
               break
             case 'error':
               if (message.code === 'SYNC_UNAVAILABLE') return socket.close()
+              if (message.code === 'BOARD_EDIT_DENIED' && this.connected && !this.editable) return
               if (message.code === 'UNAUTHORIZED') return this.reject(true)
               return this.reject()
           }
@@ -175,7 +194,7 @@ export class BoardClient {
     }
     const operation = crypto.randomUUID()
     const frame = JSON.stringify({ kind: 'edit', generation: this.generation, id: operation, data })
-    this.pending.set(operation, frame)
+    this.pending.set(operation, { frame, noteId: id })
     if (this.connected && this.socket?.readyState === WebSocket.OPEN) this.socket.send(frame)
     this.publish()
   }

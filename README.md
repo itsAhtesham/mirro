@@ -1,8 +1,8 @@
 # Mirro
 
-Mirro is a planned realtime collaborative whiteboard for the India AI Open Round 2 Full Stack Developer challenge at the Scale level. Teams will be able to sketch systems, group ideas and turn a discussion into action items on a shared canvas.
+Mirro is a realtime collaborative whiteboard for the India AI Open Round 2 Full Stack Developer challenge at the Scale level. Teams will be able to sketch systems, group ideas and turn a discussion into action items on a shared canvas.
 
-**Status · Local accounts and collaboration.** Create an account and edit a private sticky board. PostgreSQL stores sessions and accepted Yjs updates. Shared workspaces, the full canvas, evaluation hooks and AI features are still planned.
+**Status · Phase 5 verified locally.** Create workspaces, share sticky boards and change roles while people are connected. PostgreSQL stores sessions, membership and accepted Yjs updates. The full canvas, evaluation hooks and AI features are still planned.
 
 ## Run locally
 
@@ -18,7 +18,7 @@ Open [the preview](http://localhost:5173). In a second terminal run `pnpm smoke`
 | Workspace | Local endpoint | Current responsibility |
 | --- | --- | --- |
 | apps/web | http://localhost:5173 | Preview, account screens or shared demo |
-| apps/api | http://127.0.0.1:4100/health | Account sessions and board REST forwarding |
+| apps/api | http://127.0.0.1:4100/health | Sessions, workspaces, invitations and board REST forwarding |
 | apps/sync | http://127.0.0.1:4101/health | Session checks and Yjs board writers |
 | apps/worker | http://127.0.0.1:4102/health | Worker process health |
 
@@ -36,7 +36,16 @@ pnpm dev:auth
 
 Open [Mirro](http://localhost:5173) and choose **Create account**. Use a display name, email and a 15–128 character passphrase. Registration opens a private board without seeding. Add a sticky, wait for **Live**, sign out, then sign back in to reopen it. The default WebSocket origin is `http://localhost:5173`. Set `PUBLIC_ORIGIN` to match the address you open.
 
-Sessions last one hour. This version holds the browser token in memory, so refreshing the page requires signing in again. **Sign out** revokes that session. Separate logins stay active. Run `pnpm test:auth` with Docker Compose and Chrome for an isolated [authentication test](docs/TESTING.md#authentication).
+Sessions last one hour. Refreshing restores a valid session and reopens the selected board. Unsaved work still lives only in the open tab. **Sign out** revokes that session. Separate logins stay active. Run `pnpm test:auth` with Docker Compose and Chrome for an isolated [authentication test](docs/TESTING.md#authentication).
+
+### Share a board with another account
+
+1. In account mode, select **New workspace** and create a board. The workspace creator can add boards. Guests see only boards they have joined.
+2. Open **Share**, choose editor, commenter or viewer and click **Create link**. Copy the invitation before closing the dialog. Each link works once and expires in seven days. Revoke unused invitations from the same dialog.
+3. Open the link in a separate browser profile. Sign in or register, then accept. Both profiles should see the same sticky edits.
+4. As owner, refresh the sharing list and change the editor to viewer. The other browser keeps receiving edits and loses editing controls. Commenters can read the canvas. Discussion tools follow in Phase 10.
+
+Run `pnpm test:workspaces` for the [four-account check](docs/TESTING.md#workspaces-and-sharing) against disposable local storage.
 
 ### Try the shared board
 

@@ -65,6 +65,7 @@ export async function checkBrowser(
       const response = page.waitForResponse('**/api/auth/login')
       await button('Sign in').click()
       const session = accountSession.parse(await (await response).json())
+      await button('Open Idea board').click()
       await page.locator('[data-status="Live"]').waitFor()
       assert.equal(await note.inputValue(), 'Private board')
       return session.token
@@ -82,6 +83,7 @@ export async function checkBrowser(
     await page.getByLabel('Display name').fill('Riya')
     await credentials()
     await button('Create account').click()
+    await button('Open Idea board').click()
     await add.click()
     await note.fill('Private board')
     await page.locator('[data-status="Live"]').waitFor()

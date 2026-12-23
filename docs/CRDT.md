@@ -21,6 +21,10 @@ The local demo limits direct input to 4,096 UTF-16 code units. This is a project
 
 The focused [textarea](../apps/web/src/board/sticky.tsx) records both selection endpoints as Yjs relative positions immediately before a remote update. React restores them against the updated text before painting. No cursor data enters the board log.
 
+## Phase 5 live roles
+
+The socket state frame carries the current role. A downgrade to commenter or viewer keeps the read subscription. If a new state arrives with pending edits and no write access, the [client](../apps/web/src/board/client.ts) retains a copy of the affected notes for text recovery, clears the send queue and opens the committed snapshot in a fresh Yjs document. Merging the snapshot directly into the optimistic replica would leave rejected local edits visible. The recovery text is available only in that tab. The server independently checks every write.
+
 ## Document shape
 
 Use one Yjs document per board generation. Each object is a nested map under a stable, unique ID. Store `type`, `x`, `y`, `w`, `h` and `text`. Add style, frame membership, stacking order and optional endpoint IDs for connectors. Use shared text for character edits. Store geometry in board coordinates. Keep selection, viewport and undo stacks local. Send cursor coordinates and authenticated names as transient presence.

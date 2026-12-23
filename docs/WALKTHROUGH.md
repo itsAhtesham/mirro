@@ -20,6 +20,8 @@ For Phase 4, follow [registration](../apps/api/src/auth/routes.ts) into [account
 
 For Phase 4.1, show how [the board client](../apps/web/src/board/client.ts) handles HTTP 401 and socket expiry in one place. Stop sync, edit a sticky and cancel sign-out. The draft stays visible. Confirm sign-out and show that the API can still revoke the session. A failed request keeps the draft available for retry.
 
+For Phase 5, show a board invitation and the [transaction that consumes it](../packages/database/src/sharing.ts). Open a second board in that workspace and show that only the first appears for the guest. Change editor to viewer with both accounts connected. The [writer](../apps/sync/src/writer.ts) commits the role change before sending the viewer a new state. The [four-account test](../tests/workspaces.integration.ts) checks both transports and recovers an offline draft without publishing it.
+
 ## Suggested rehearsal
 
 | Minutes | Demonstration |

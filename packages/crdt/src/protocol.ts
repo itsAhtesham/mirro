@@ -1,4 +1,4 @@
-import { sessionToken } from '@mirro/shared'
+import { sessionToken, role } from '@mirro/shared'
 import { z } from 'zod'
 
 export const textLimit = 4096
@@ -46,7 +46,7 @@ export const serverMessage = z.discriminatedUnion('kind', [
   z.strictObject({
     kind: z.literal('state'),
     generation: z.int().positive(),
-    editable: z.boolean(),
+    role,
     data: z.base64(),
   }),
   z.strictObject({ kind: z.literal('update'), data: z.base64() }),

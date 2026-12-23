@@ -45,6 +45,8 @@ async function checkTransports(origin: string, db: Database, restart: () => Prom
   assert.ok(created)
   assert.equal(created.headers.get('cache-control'), 'no-store')
   const first = accountSession.parse(await created.json())
+  assert.ok(first.board)
+  const firstBoard = first.board
   assert.equal(first.user.email, email)
   await verifyStorage(db, first.user.id, first.token)
   const invalid = await login(email, randomUUID())
@@ -65,13 +67,13 @@ async function checkTransports(origin: string, db: Database, restart: () => Prom
   const objects = 'boards/' + first.board + '/objects'
   const note = { type: 'sticky', text: 'keep', x: 0, y: 0, w: 200, h: 200 }
   const write = (token?: string) => request(objects, 'POST', note, token)
-  const head = async () => (await loadHistory(db, first.board)).board.head
+  const head = async () => (await loadHistory(db, firstBoard)).board.head
   for (const token of [undefined, 'invalid', '0'.repeat(64)]) {
     assert.equal((await me(token)).status, 401)
     assert.equal((await write(token)).status, 401)
     await exerciseSocket(
       origin,
-      first.board,
+      firstBoard,
       token,
       token?.length === 64 ? 'UNAUTHORIZED' : 'INVALID_MESSAGE',
     )
@@ -85,7 +87,7 @@ async function checkTransports(origin: string, db: Database, restart: () => Prom
   await exerciseSocket(origin, first.board, first.token, 'UNAUTHORIZED', async () => {
     await logoutDuringWrite(
       db,
-      first.board,
+      firstBoard,
       () => write(first.token),
       () => logout(first.token),
     )

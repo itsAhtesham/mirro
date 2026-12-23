@@ -3,9 +3,18 @@ import type { AccountSession, DemoRole } from '@mirro/shared'
 import { MirroMark } from '@mirro/ui'
 import { BoardClient, type View } from './client.js'
 import { Sticky } from './sticky.js'
+import { Share } from '../workspaces/share.js'
+import { workspaceApi } from '../workspaces/api.js'
 import './style.css'
 
-type Props = { identity: DemoRole } | { identity: AccountSession; signOut: () => Promise<boolean> }
+type Props =
+  | { identity: DemoRole }
+  | {
+      identity: AccountSession & { board: string }
+      title: string
+      back: () => void
+      signOut: () => Promise<boolean>
+    }
 
 export function BoardScreen(props: Props) {
   const { identity } = props
@@ -17,8 +26,14 @@ export function BoardScreen(props: Props) {
     editable: false,
     status: 'Connecting',
     pending: 0,
+    role: null,
+    draft: [],
   })
   const [client] = useState(() => new BoardClient(identity, setView))
+  const [share, setShare] = useState(false)
+  const [api] = useState(() =>
+    typeof identity === 'string' ? null : workspaceApi(identity.token, () => client.expire()),
+  )
   const [adding, setAdding] = useState(false)
   const [creation, setCreation] = useState<'created' | 'retry' | 'denied'>('created')
   useEffect(() => {
@@ -36,10 +51,19 @@ export function BoardScreen(props: Props) {
     }
   }, [client, signingOut])
 
+  const unsaved = view.pending > 0 || creation === 'retry' || view.draft.length > 0
+  function back() {
+    if (
+      'back' in props &&
+      (!unsaved || window.confirm('Leaving will discard unsaved changes. Return to workspaces?'))
+    )
+      props.back()
+  }
+
   async function logout() {
     if (!('signOut' in props)) return
     if (
-      (view.pending > 0 || creation === 'retry') &&
+      unsaved &&
       !window.confirm('Signing out will discard any unsaved changes in this tab. Sign out anyway?')
     )
       return
@@ -77,11 +101,25 @@ export function BoardScreen(props: Props) {
           <MirroMark />
           Mirro
         </div>
-        <h1>Idea board</h1>
+        {!demo && (
+          <button className="plain" disabled={adding || signingOut} onClick={back}>
+            ← Boards
+          </button>
+        )}
+        <h1>{'title' in props ? props.title : 'Idea board'}</h1>
         <output data-status={view.status}>
           {view.status}
           {view.pending > 0 && ` · ${view.pending} pending`}
         </output>
+        {!demo && view.role && <span className="board-role">{view.role}</span>}
+        {api && view.role === 'owner' && view.status === 'Live' && (
+          <button className="primary" onClick={() => setShare(true)}>
+            Share
+          </button>
+        )}
+        {!demo && api && share && view.role === 'owner' && view.status !== 'Expired' && (
+          <Share api={api} id={identity.board} close={() => setShare(false)} />
+        )}
         <span className="identity">{demo ? identity : identity.user.displayName}</span>
         {!demo && (
           <button className="logout" disabled={signingOut || adding} onClick={logout}>
@@ -127,6 +165,16 @@ export function BoardScreen(props: Props) {
           </button>
         )}
         {!view.editable && view.status === 'Live' && <span>View only</span>}
+        {view.draft.length > 0 && (
+          <details className="draft">
+            <summary>Unsaved draft from before the role change</summary>
+            <textarea
+              aria-label="Unsaved draft"
+              readOnly
+              value={view.draft.map((n) => n.text).join('\n\n')}
+            />
+          </details>
+        )}
         <span>{hint()}</span>
       </div>
     </div>

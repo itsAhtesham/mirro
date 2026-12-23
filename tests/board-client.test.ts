@@ -45,7 +45,7 @@ it('reuses notes on acknowledgement and stops retrying a denied operation', asyn
   const deliver = (body: unknown) => socket.onmessage?.({ data: JSON.stringify(body) })
   deliver({
     kind: 'state',
-    editable: true,
+    role: 'editor',
     generation: 1,
     data: Buffer.from(update).toString('base64'),
   })

@@ -110,12 +110,12 @@ Check a task only after verifying it. Finish a phase when its acceptance criteri
 
 **Depends on** [Phase 3](#phase-3-crdt-foundation), [Phase 4.1](#phase-41-browser-session-recovery).
 
-- [ ] Build the dashboard to create, list and reopen workspaces and boards.
-- [ ] Allow sign-in without an owned board. Restore valid sessions on refresh and reject expired or revoked sessions.
-- [ ] Persist workspace membership and board roles. Keep at least one owner.
-- [ ] Extend account sessions to shared workspaces. Enforce owner, editor, commenter and viewer permissions on HTTP and socket operations.
-- [ ] Issue role-scoped share links and support invitation acceptance and revocation.
-- [ ] Test cross-board isolation and revoked invitations. Keep a downgraded editor connected as a live viewer and disable editing.
+- [x] Build the dashboard to create, list and reopen workspaces and boards.
+- [x] Allow sign-in without an owned board. Restore valid sessions on refresh and reject expired or revoked sessions.
+- [x] Persist workspace membership and board roles. Keep at least one owner.
+- [x] Extend account sessions to shared workspaces. Enforce owner, editor, commenter and viewer permissions on HTTP and socket operations.
+- [x] Issue role-scoped share links and support invitation acceptance and revocation.
+- [x] Test cross-board isolation and revoked invitations. Keep a downgraded editor connected as a live viewer and disable editing.
 
 **Acceptance criteria** — Exercise the [access matrix](docs/API.md) with four accounts. A downgraded editor immediately loses write access on both transports. Another workspace's board stays inaccessible. Test comments, restore and AI permissions again when those actions exist.
 

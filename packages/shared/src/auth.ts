@@ -25,6 +25,6 @@ export const accountSession = z.strictObject({
   token: sessionToken,
   expiresAt: z.iso.datetime(),
   user: z.strictObject({ id: z.uuid(), email, displayName: z.string() }),
-  board: z.uuid(),
+  board: z.uuid().nullable(),
 })
 export type AccountSession = z.infer<typeof accountSession>

@@ -4,7 +4,7 @@
 
 ## Storage integration
 
-Run `pnpm test:storage` separately from `pnpm check`. The [integration test](../tests/storage.integration.ts) uses a unique Compose project, generated credentials and dynamically assigned loopback ports. CI runs the same command.
+Run `pnpm test:storage` separately from `pnpm check`. The [integration test](../tests/storage.integration.ts) uses a unique Compose project, generated credentials and dynamically assigned loopback ports.
 
 1. Build a temporary environment file from the single-quoted password template with a literal dollar sign. Use it for Compose and verify Node can authenticate. Run migrations twice on a fresh database and seed twice. Verify disjoint memberships, all four roles and canonical email constraints.
 2. Check duplicate memberships, unauthorized writers, stale revisions and duplicate updates. Assert stable storage codes and verify failed writes leave the head unchanged.
@@ -13,7 +13,7 @@ Run `pnpm test:storage` separately from `pnpm check`. The [integration test](../
 
 ## Board integration
 
-Run `pnpm test:board` with Docker Compose and Google Chrome installed. CI installs Playwright Chromium and runs the [browser test](../tests/board.integration.ts) after the workspace build. The test starts Vite, API and sync on temporary ports and uses the same [disposable storage fixture](../tests/storage-fixture.ts) as the database suite.
+Run `pnpm test:board` with Docker Compose and Google Chrome installed. The [browser test](../tests/board.integration.ts) uses Playwright Chromium when the CI environment variable is set. The test starts Vite, API and sync on temporary ports and uses the same [disposable storage fixture](../tests/storage-fixture.ts) as the database suite.
 
 1. Open independent owner and editor browser contexts. Drag a sticky, edit its text and PATCH its width concurrently. Compare the rendered notes and REST result.
 2. Reject missing credentials, viewer writes, malformed changes and mismatched retries. Confirm the log head and visible state are unchanged.
@@ -29,6 +29,16 @@ Run `pnpm test:auth` with Docker Compose and Chrome. The [account suite](../test
 After restarting sync, open a socket and block an HTTP write on the board lock. Log out, release the lock and require both the queued request and a new socket edit to fail. Test expiry on another session and confirm the head stays unchanged. Verify throttling separately at the end.
 
 The [browser scenarios](../tests/auth-browser.ts) register, edit a sticky and sign back in at phone width. Expire a session after join to exercise HTTP 401, then shorten a second session before join to exercise the socket timer. Both paths leave the text readable and return to sign-in on logout. Stop sync alone, type a draft, cancel sign-out and simulate a logout 503. Confirm the draft survives both attempts. Retry against the real API, check session revocation and verify the last saved text after restart.
+
+## Workspaces and sharing
+
+Run `pnpm test:workspaces` with Docker Compose and Chrome. The [integration suite](../tests/workspaces.integration.ts) launches four independent browser contexts, the real API and sync service, and disposable storage.
+
+1. Create and reopen a board. Register through an editor invitation. Accept commenter and viewer invitations and verify all three can see only the granted board in that workspace.
+2. Exercise [invitation expiry and competing acceptance and revocation](../packages/database/test/sharing.ts). Reject reused links and owner grants. A current member cannot use a link to change roles.
+3. Deny member management to non-owners and protect the last owner. Transfer the only owned board to another user and verify sign-in still works.
+4. Downgrade an editor live and again while offline. Keep the draft separate on reconnect. Try a real [socket write](../apps/sync/test/auth-socket.ts) after the downgrade and verify the head stays fixed. Restart sync and compare all browsers.
+5. Reload a board and check that a valid session works. Repeat after expiry and revocation. Reject cookie restoration from a mismatched origin.
 
 ## Evaluation contract
 

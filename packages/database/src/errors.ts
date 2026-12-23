@@ -1,4 +1,7 @@
 const messages = {
+  LAST_OWNER: 'Keep at least one board owner',
+  LINK_UNAVAILABLE: 'Invitation is unavailable',
+  ALREADY_MEMBER: 'Already a board member',
   UNAUTHORIZED: 'Session unavailable',
   BOARD_EDIT_DENIED: 'Board edit denied',
   STALE_BOARD_REVISION: 'Stale board revision',

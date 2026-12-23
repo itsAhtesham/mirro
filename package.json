@@ -24,6 +24,7 @@
     "db:seed": "pnpm --filter @mirro/database seed",
     "test:storage": "tsx --test tests/storage.integration.ts",
     "dev:auth": "MIRRO_AUTH=true pnpm dev",
+    "test:workspaces": "pnpm build && tsx --test tests/workspaces.integration.ts",
     "test:auth": "pnpm build && tsx --test tests/auth.integration.ts",
     "dev:board": "MIRRO_DEMO=true pnpm dev",
     "test:board": "pnpm build && tsx --test tests/board.integration.ts"

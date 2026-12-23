@@ -38,3 +38,21 @@ export async function lockSession(tx: Database, digest: string, userId: string) 
     .for('share')
   if (!session) throw new StorageError('UNAUTHORIZED')
 }
+
+// Workspace handlers run authorization and data changes in the same transaction.
+export function withSession<T>(
+  db: Database,
+  token: string,
+  run: (tx: Database, userId: string) => Promise<T>,
+) {
+  return db.transaction(async (tx) => {
+    const digest = digestToken(token)
+    const [session] = await tx
+      .select({ userId: sessions.userId })
+      .from(sessions)
+      .where(active(digest))
+      .for('share')
+    if (!session) throw new StorageError('UNAUTHORIZED')
+    return run(tx, session.userId)
+  })
+}
