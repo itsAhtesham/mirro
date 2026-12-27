@@ -19,6 +19,10 @@ Phase 6 uses the hand tool, Space-drag, middle-button drag or touch to pan. Use 
 
 Use a neutral dotted background, high-contrast text and a single accent for active tools. Pair collaborator colours with names. Keep controls screen-sized as the canvas zooms. Show focus outlines and accessible names for icon buttons.
 
+Phase 7 exposes Select (V), Hand (H), Sticky note (S), Text (T), Rectangle (R), Ellipse (E), Connector (C) and Frame (F). Focus the board to use shortcuts. Click to use default dimensions or drag to draw a box. For text, click the inline editor to type. Move objects by their grip and resize with a corner. Click two shapes with Connector or drag between them. A frame moves the fully enclosed objects captured at the start of that drag. Resize a frame to change what it contains.
+
+Use Undo and Redo in the toolbar, or Ctrl/Cmd+Z and Ctrl/Cmd+Shift+Z on the canvas. Focused text areas keep browser editing shortcuts. Escape cancels a pending gesture or tool and returns focus to the board.
+
 - Drag empty space with the hand tool or hold Space to pan. Zoom around the pointer. Support touch pan and pinch. Fit content provides a way back to distant objects.
 - Click to select, Shift-click to extend selection and drag a marquee on empty space. Drag handles to resize. Double-click text to edit inline. Escape exits the current mode.
 - Keep connectors attached during movement. Move frame contents with their parent. Show a clear target before attaching a connector or dropping into a frame.

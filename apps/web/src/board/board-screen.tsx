@@ -1,3 +1,4 @@
+import type { Drawing } from './requests.js'
 import { useEffect, useState } from 'react'
 import type { AccountSession, DemoRole } from '@mirro/shared'
 import { MirroMark } from '@mirro/ui'
@@ -27,6 +28,9 @@ export function BoardScreen(props: Props) {
     editable: false,
     status: 'Connecting',
     pending: 0,
+    waitingForCreation: false,
+    canUndo: false,
+    canRedo: false,
     role: null,
     draft: [],
   })
@@ -78,9 +82,18 @@ export function BoardScreen(props: Props) {
     }
   }
 
-  async function add() {
+  async function add(
+    input: Drawing = {
+      type: 'sticky',
+      ...placement(viewport, view.notes),
+      w: 232,
+      h: 204,
+      text: '',
+    },
+  ) {
+    if (adding) return
     setAdding(true)
-    const outcome = await client.add(placement(viewport, view.notes))
+    const outcome = await client.add(input)
     if (outcome) setCreation(outcome)
     setAdding(false)
   }
@@ -89,13 +102,15 @@ export function BoardScreen(props: Props) {
     if (signingOut) return 'Signing out…'
     if (logoutError) return 'Could not confirm sign-out. Please try again.'
     if (view.status === 'Offline') return 'Keep this tab open. Edits will sync on reconnect.'
+    if (view.waitingForCreation) return 'Waiting for the new object to sync…'
     if (!view.editable) return demo ? 'Local demo' : ''
     if (creation === 'retry') return 'Creation unconfirmed. Retry safely using the same request.'
     if (creation === 'denied') return 'The server declined this note.'
     return 'Drag the top edge to move · Shift-click to select more · Hold Space to pan'
   }
 
-  const canAdd = view.status === 'Live' && view.editable && !adding && !signingOut
+  const canAdd =
+    !view.waitingForCreation && view.status === 'Live' && view.editable && !adding && !signingOut
   return (
     <div className="board">
       <div className="board-bar">
@@ -131,6 +146,13 @@ export function BoardScreen(props: Props) {
       </div>
       <Canvas
         client={client}
+        canDraw={canAdd && creation !== 'retry'}
+        create={add}
+        retry={creation === 'retry'}
+        canAdd={canAdd}
+        onSticky={() => void add()}
+        canUndo={view.canUndo && !adding && creation !== 'retry'}
+        canRedo={view.canRedo && !adding && creation !== 'retry'}
         notes={view.notes}
         editable={view.editable && !signingOut}
         view={viewport}
@@ -155,11 +177,6 @@ export function BoardScreen(props: Props) {
         )}
         {view.status === 'Rejected' && (
           <span role="alert">Edit rejected. Copy unsaved text before reloading.</span>
-        )}
-        {view.editable && (
-          <button className="add-note" disabled={!canAdd} onClick={add}>
-            {creation === 'retry' ? 'Retry note' : '＋ Sticky note'}
-          </button>
         )}
         {!view.editable && view.status === 'Live' && <span>View only</span>}
         {view.draft.length > 0 && (

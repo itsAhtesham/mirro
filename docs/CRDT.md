@@ -1,6 +1,6 @@
 # Collaboration and undo design
 
-The brief requires conflict-free realtime editing, offline merge, per-user undo and shared undoable AI changes. The prototype covers sticky edits and reconnect. Undo and persistent offline storage remain proposals.
+The brief requires conflict-free realtime editing, offline merge, per-user undo and shared undoable AI changes. The local prototype covers drawing, personal undo and reconnect. Persistent offline storage and shared AI undo remain proposals.
 
 ## Phase 3 prototype
 
@@ -24,6 +24,10 @@ The focused [textarea](../apps/web/src/board/sticky.tsx) records both selection 
 ## Phase 5 live roles
 
 The socket state frame carries the current role. A downgrade to commenter or viewer keeps the read subscription. If a new state arrives with pending edits and no write access, the [client](../apps/web/src/board/client.ts) retains a copy of the affected notes for text recovery, clears the send queue and opens the committed snapshot in a fresh Yjs document. Merging the snapshot directly into the optimistic replica would leave rejected local edits visible. The recovery text is available only in that tab. The server independently checks every write.
+
+## Phase 7 geometry
+
+A frame groups objects by full containment at the beginning of a move. A set of IDs prevents a selected child from moving twice. A [connector](../packages/crdt/src/drawing.ts) stores both endpoint IDs. The reader and the preview compute the line from the current shape outlines. Moving either end only writes the affected shape. The server rejects socket changes to type, endpoint IDs and shared text identity.
 
 ## Document shape
 
@@ -51,7 +55,11 @@ Store related drag changes in one transaction. Test concurrent moves for unexpec
 
 ## Two undo paths
 
-**Personal edits.** Track locally initiated user transactions with a Yjs UndoManager scoped to the board. Separate gestures at pointer release and text editing boundaries. Exclude remote, hydration, REST and AI origins. Test that Alice undoing a move leaves Bob's text intact. Reset local history when switching generations.
+**Personal edits · Phase 7.** The [local history](../apps/web/src/board/history.ts) uses one Yjs UndoManager per editing replica. Its tracked origin is a local symbol. A pointer release validates the whole patch set and writes it in a single transaction. A remote socket update, replay or REST patch enters via a different origin. The browser still sends each reversal through the normal authorized socket path. History lasts for this open board and resets on loss of edit permission.
+
+Creation originates on the server. The creating client recognizes its own request ID when the object appears in the Yjs stream. The HTTP confirmation can arrive on either side of the broadcast. Creation undo sets a visibility field so redo retains the same ID and merged text. The board hides linked connectors while an endpoint is hidden. The shared map and text keep their identity throughout.
+
+Yjs can skip fields overwritten by a peer and search older transactions for a usable inverse. Only one Yjs step is available to each reversal because server-created objects can sit between edits. The local history skips an overwritten step, then checks whether the next action is a creation or an edit. See the [undo ordering regression](../tests/board-client.test.ts).
 
 **AI actions.** The writer applies one transaction per result and saves a shared action ID, affected IDs, prior values and resulting values. Expose “Undo AI action” to every current owner or editor. Commenters and viewers observe the result. This permission interpretation preserves read-only roles.
 

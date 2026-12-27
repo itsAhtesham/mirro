@@ -17,22 +17,48 @@ export const operationId = uuid
 export const objectId = uuid
 
 // Concurrent insertions can exceed the input limit. Preserve the entire merged text.
-export const sticky = z.strictObject({
+export const storedObject = z.strictObject({
   id: objectId,
-  type: z.literal('sticky'),
+  type: z.enum(['sticky', 'rect', 'ellipse', 'text', 'connector', 'frame']),
   x: coordinate,
   y: coordinate,
   w: dimension,
   h: dimension,
   text: validText,
+  from: objectId.optional(),
+  to: objectId.optional(),
 })
-export const noteInput = sticky.omit({ id: true }).extend({ text: validText.max(textLimit) })
-export const boardPatch = sticky
-  .omit({ id: true, type: true })
+// A projected connector can be horizontal, vertical or span the entire board.
+const span = z
+  .number()
+  .min(0)
+  .max(2 * coordinateLimit)
+export const boardObject = z.union([
+  storedObject,
+  storedObject.extend({
+    type: z.literal('connector'),
+    from: objectId,
+    to: objectId,
+    w: span,
+    h: span,
+  }),
+])
+export const sticky = storedObject.extend({ type: z.literal('sticky') })
+export const noteInput = storedObject
+  .omit({ id: true })
+  .extend({ text: validText.max(textLimit) })
+  .refine(validLinks, 'Only connectors can link two different objects')
+
+export function validLinks(note: Pick<Note, 'type' | 'from' | 'to'>) {
+  if (note.from === undefined && note.to === undefined) return true
+  return note.type === 'connector' && !!note.from && !!note.to && note.from !== note.to
+}
+export const boardPatch = storedObject
+  .omit({ id: true, type: true, from: true, to: true })
   .partial()
   .refine((value) => Object.keys(value).length > 0)
 export const notePatch = boardPatch.refine(({ text }) => !text || text.length <= textLimit)
-export type Note = z.infer<typeof sticky>
+export type Note = z.infer<typeof storedObject>
 export type Patch = z.infer<typeof notePatch>
 
 export const clientMessage = z.discriminatedUnion('kind', [

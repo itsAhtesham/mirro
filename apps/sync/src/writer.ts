@@ -1,6 +1,6 @@
 import { canEdit, type Role } from '@mirro/shared'
 import { Rejected } from './failure.js'
-import { Board, type Note, type Patch } from '@mirro/crdt'
+import { Board, InvalidPatch, type Note, type Patch } from '@mirro/crdt'
 import {
   appendBoardUpdate,
   loadHistory,
@@ -177,9 +177,16 @@ export async function openWriter(db: Database, boardId: string) {
           staged.apply(live.snapshot())
           if (edit.kind === 'patch' && !staged.storedId(edit.id))
             throw new Rejected(404, 'OBJECT_NOT_FOUND')
-          payload = Buffer.from(
-            edit.kind === 'create' ? staged.create(edit.note) : staged.patch(edit.id, edit.changes),
-          )
+          try {
+            payload = Buffer.from(
+              edit.kind === 'create'
+                ? staged.create(edit.note)
+                : staged.patch(edit.id, edit.changes),
+            )
+          } catch (error) {
+            if (error instanceof InvalidPatch) throw new Rejected(400, 'INVALID_PATCH')
+            throw error
+          }
           staged.notes()
         }
         head = await appendBoardUpdate(db, {

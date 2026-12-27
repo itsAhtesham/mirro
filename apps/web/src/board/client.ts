@@ -1,6 +1,13 @@
+import { PersonalHistory } from './history.js'
 import { canEdit, type Role, demoSession, type DemoRole } from '@mirro/shared'
 import { Board, InvalidPatch, serverMessage, type Note, type Patch } from '@mirro/crdt'
-import { createRequest, isTemporary, requestTimeoutMs, submitCreation } from './requests.js'
+import {
+  type Drawing,
+  createRequest,
+  isTemporary,
+  requestTimeoutMs,
+  submitCreation,
+} from './requests.js'
 
 export function reconnectDelay(attempt: number) {
   return Math.min(500 * 2 ** attempt, 10000)
@@ -12,6 +19,9 @@ export interface View {
   status: 'Expired' | 'Connecting' | 'Live' | 'Saving' | 'Offline' | 'Rejected'
   role: Role | null
   draft: Note[]
+  waitingForCreation: boolean
+  canUndo: boolean
+  canRedo: boolean
   pending: number
 }
 
@@ -20,9 +30,10 @@ const encode = (data: Uint8Array) => btoa(String.fromCharCode(...data))
 
 export class BoardClient {
   private doc = new Board()
+  private history = new PersonalHistory(this.doc)
   private role: Role | null = null
   private draft: Note[] = []
-  private readonly pending = new Map<string, { frame: string; noteId: string }>()
+  private readonly pending = new Map<string, { frame: string; ids: string[] }>()
   private socket?: WebSocket
   private notes: Note[] = []
   private version = 0
@@ -52,11 +63,14 @@ export class BoardClient {
 
   private publish() {
     this.render({
+      waitingForCreation: this.creation?.confirmed === true,
       notes: this.notes,
       role: this.role,
       draft: this.draft,
       editable: this.editable,
       status: this.status(),
+      canUndo: this.history.canUndo,
+      canRedo: this.history.canRedo,
       pending: this.pending.size,
     })
   }
@@ -65,6 +79,15 @@ export class BoardClient {
     this.beforeRemoteEdit?.(this.doc.anchorSelection.bind(this.doc))
     this.doc.apply(decode(data))
     this.notes = this.doc.notes()
+    // An HTTP success and the socket broadcast can arrive in either order.
+    const request = this.creation
+    if (request && this.editable && this.doc.storedId(request.id)) {
+      if (!request.recorded) {
+        this.history.created(request.id)
+        request.recorded = true
+      }
+      if (request.confirmed) this.creation = undefined
+    }
   }
 
   private reject(expired = false) {
@@ -139,13 +162,20 @@ export class BoardClient {
               this.generation = message.generation
               this.role = message.role
               this.editable = canEdit(message.role)
+              if (!this.editable) {
+                this.creation = undefined
+                this.history.reset()
+              }
               if (!this.editable && this.pending.size) {
                 // An optimistic Yjs update cannot be undone by merging the server snapshot.
-                const changed = new Set(Array.from(this.pending.values(), (edit) => edit.noteId))
+                const changed = new Set(
+                  Array.from(this.pending.values()).flatMap((edit) => edit.ids),
+                )
                 this.draft = this.notes.filter((note) => changed.has(note.id))
                 this.pending.clear()
                 this.beforeRemoteEdit = null
                 this.doc = new Board()
+                this.history = new PersonalHistory(this.doc)
               }
               this.apply(message.data)
               this.connected = true
@@ -182,32 +212,51 @@ export class BoardClient {
   }
 
   edit(id: string, changes: Patch) {
-    if (!this.editable || this.rejected) return
-    let data: string
+    return this.gesture(new Map([[id, changes]]))
+  }
+
+  gesture(changes: ReadonlyMap<string, Patch>) {
+    if (!this.editable || this.rejected || !changes.size) return
     try {
-      data = encode(this.doc.patch(id, changes))
-      this.notes = this.doc.notes()
+      const change = this.history.gesture(changes)
+      if (change) this.send(change.bytes, change.ids)
     } catch (error) {
       if (error instanceof InvalidPatch) return error.message
       this.reject()
-      return
     }
+  }
+
+  reverse(forward: boolean) {
+    if (!this.editable || this.rejected) return
+    const change = this.history.reverse(forward)
+    if (change) this.send(change.bytes, change.ids)
+    else this.publish()
+  }
+
+  private send(bytes: Uint8Array, ids: string[]) {
+    const data = encode(bytes)
+    this.notes = this.doc.notes()
     const operation = crypto.randomUUID()
     const frame = JSON.stringify({ kind: 'edit', generation: this.generation, id: operation, data })
-    this.pending.set(operation, { frame, noteId: id })
+    this.pending.set(operation, { frame, ids })
     if (this.connected && this.socket?.readyState === WebSocket.OPEN) this.socket.send(frame)
     this.publish()
   }
 
-  async add(position: { x: number; y: number }) {
+  async add(input: Drawing) {
     if (!this.connected || !this.editable) return
-    this.creation ??= createRequest(position)
+    if (this.creation?.confirmed) return
+    this.creation ??= createRequest(input)
+    const request = this.creation
     const outcome = await submitCreation(this.board, this.token, this.creation)
-    if (outcome !== 'retry') this.creation = undefined
+    if (outcome === 'created') request.confirmed = true
+    const waiting = outcome === 'retry' || (request.confirmed && !request.recorded)
+    if (!this.editable || !waiting) this.creation = undefined
     if (outcome === 'unauthorized') {
       this.reject(true)
       return
     }
+    this.publish()
     return outcome
   }
 }

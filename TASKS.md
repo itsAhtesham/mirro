@@ -136,12 +136,12 @@ Check a task only after verifying it. Finish a phase when its acceptance criteri
 
 **Depends on** [Phase 6](#phase-6-canvas-engine).
 
-- [ ] Create and edit sticky notes and standalone text with inline keyboard input.
-- [ ] Draw rectangles and ellipses. Confirm dimensions persist after resizing.
-- [ ] Connect objects and update endpoints when connected shapes move.
-- [ ] Group objects in frames and move frame contents together.
-- [ ] Expose tools through the toolbar with keyboard shortcuts and accessible labels.
-- [ ] Group each completed gesture into one personal undo step. Exclude remote edits from local undo and redo.
+- [x] Create and edit sticky notes and standalone text with inline keyboard input.
+- [x] Draw rectangles and ellipses. Confirm dimensions persist after resizing.
+- [x] Connect objects and update endpoints when connected shapes move.
+- [x] Group objects in frames and move frame contents together.
+- [x] Expose tools through the toolbar with keyboard shortcuts and accessible labels.
+- [x] Group each completed gesture into one personal undo step. Exclude remote edits from local undo and redo.
 
 **Acceptance criteria** — Create and reopen all six object types. Move a connected shape and verify its endpoint follows. Undo and redo a move while a second user edits text. The second user's change survives.
 

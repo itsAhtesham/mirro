@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { describe, expect, it } from 'vitest'
 import * as Y from 'yjs'
-import { Board, notePatch, textLimit, type Note } from '../src/index.js'
+import { Board, noteInput, notePatch, textLimit, type Note } from '../src/index.js'
 
 const initial: Note = {
   id: randomUUID(),
@@ -149,3 +149,96 @@ describe('collaboration input boundaries', () => {
     expect(selected()).toEqual({ start: 5, end: 7 })
   })
 })
+
+describe('drawing gestures', () => {
+  it('validates the entire group before writing and preserves a remote text insertion', () => {
+    const a = new Board(),
+      b = new Board()
+    const first = initial,
+      second = { ...initial, id: randomUUID(), type: 'rect' as const }
+    b.apply(a.create(first))
+    b.apply(a.create(second))
+    a.trackEdits()
+    expect(() =>
+      a.patchMany(
+        new Map([
+          [first.id, { x: 40 }],
+          [second.id, { w: -1 }],
+        ]),
+      ),
+    ).toThrow()
+    expect(a.notes().find((n) => n.id === first.id)?.x).toBe(first.x)
+    const next = b.stage(
+      a.patchMany(
+        new Map([
+          [first.id, { x: 40 }],
+          [second.id, { x: 70 }],
+        ]),
+      ),
+    )
+    a.apply(next.patch(second.id, { text: 'Remote' }))
+    const undo = a.reverse(false)
+    assertUpdate(undo)
+    const reverted = next.stage(undo)
+    expect(reverted.notes()).toEqual(a.notes())
+    expect(reverted.notes().every((n) => n.x === first.x)).toBe(true)
+    expect(reverted.notes().find((n) => n.id === second.id)?.text).toBe('Remote')
+    const redo = a.reverse(true)
+    assertUpdate(redo)
+    expect(reverted.stage(redo).notes()).toEqual(next.notes())
+  })
+
+  it('preserves concurrent text when undoing and redoing local typing', () => {
+    const a = new Board(),
+      b = new Board()
+    b.apply(a.create(initial))
+    a.trackEdits()
+    b.apply(a.patch(initial.id, { text: 'Local ' + initial.text }))
+    a.apply(b.patch(initial.id, { text: 'Local ' + initial.text + ' remote' }))
+    const undo = a.reverse(false)
+    assertUpdate(undo)
+    expect(b.stage(undo).notes()[0]?.text).toBe(initial.text + ' remote')
+    expect(a.reverse(false)).toBeUndefined()
+  })
+
+  it('rejects dangling and spoofed links and preserves text while an object is hidden', () => {
+    const a = new Board(),
+      b = new Board()
+    b.apply(a.create(initial))
+    const end = { ...initial, id: randomUUID(), x: 500, type: 'ellipse' as const }
+    const line = {
+      ...initial,
+      type: 'connector' as const,
+      id: randomUUID(),
+      from: initial.id,
+      to: end.id,
+    }
+    expect(() => a.create(line)).toThrow()
+    expect(() => a.create({ ...line, type: 'text' })).toThrow()
+    b.apply(a.create(end))
+    b.apply(a.create(line))
+    const hidden = b.stage(a.visibility(initial.id, false))
+    expect(hidden.notes()).toEqual([end])
+    a.apply(hidden.patch(initial.id, { text: 'Still here' }))
+    const result = hidden.stage(a.visibility(initial.id, true))
+    expect(result.notes()).toEqual(a.notes())
+    expect(result.notes().find((n) => n.id === initial.id)?.text).toBe('Still here')
+    expect(() => a.stage(b.patch(initial.id, { w: 55 }))).toThrow()
+  })
+})
+function assertUpdate(value: Uint8Array | undefined): asserts value is Uint8Array {
+  expect(value).toBeInstanceOf(Uint8Array)
+  if (!value) throw new Error('Missing update')
+}
+
+it.each(['sticky', 'text', 'rect', 'ellipse', 'connector', 'frame'])(
+  'accepts the common creation fields for %s',
+  (type) => {
+    const input = noteInput.parse({ type, x: 150, y: -50, w: 190, h: 170, text: 'Label' })
+    const item = { ...input, id: randomUUID() }
+    const a = new Board()
+    const b = new Board()
+    b.apply(a.create(item))
+    expect(b.notes()).toEqual([item])
+  },
+)

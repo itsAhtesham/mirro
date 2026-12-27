@@ -26,6 +26,11 @@ The [Phase 3.1 scenarios](../tests/board-hardening.ts) also check cursor positio
 
 After `pnpm build`, run `pnpm exec tsx --test tests/canvas.integration.ts` with Docker Compose and Chrome. The [canvas suite](../tests/canvas.integration.ts) compares editor and viewer contexts with the stored object list. Check zoom at the pointer, cancellation, resize from opposite corners, reopening, selection and navigating as a viewer. The [geometry tests](../tests/geometry.test.ts) cover camera and schema boundaries.
 
+## Drawing tools
+
+After `pnpm build`, run `pnpm exec tsx --test tests/drawing.integration.ts`. The [drawing suite](../tests/drawing.integration.ts) uses an owner, an independent editor and a viewer in Chrome. Create all six objects, resize the rectangle and ellipse and compare the line with the stored board. Disconnect the editor, move a frame and change a label offline. Reconnect, undo and redo the movement, then reopen both editors. Compare object IDs, labels, endpoints and dimensions. Check creation undo and redo and a rejected connector reference.
+
+
 ## Authentication
 
 Run `pnpm test:auth` with Docker Compose and Chrome. The [account suite](../tests/auth.integration.ts) starts the real services in account mode. Race registrations with the same normalized email, reject invalid credentials and passwordless fixtures, verify a stored hash and session digest, and deny access to another account's board.

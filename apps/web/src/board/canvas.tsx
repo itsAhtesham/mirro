@@ -1,3 +1,6 @@
+import { tools, drawing, members, targetAt, type Tool } from './tools.js'
+import type { Drawing } from './requests.js'
+import { Lines } from './lines.js'
 import {
   useEffect,
   useRef,
@@ -8,7 +11,7 @@ import {
   type Dispatch,
   type SetStateAction,
 } from 'react'
-import type { Note } from '@mirro/crdt'
+import { resolveLinks, type Note } from '@mirro/crdt'
 import type { BoardClient } from './client.js'
 import { Sticky } from './sticky.js'
 import {
@@ -26,6 +29,7 @@ import {
 } from './geometry.js'
 
 type Action =
+  | { kind: 'draw'; tool: Tool; source: Note | undefined }
   | { kind: 'pan' }
   | { kind: 'select'; previous: string[] }
   | { kind: 'move'; notes: Note[] }
@@ -34,6 +38,13 @@ type Action =
 type Drag = { pointer: number; start: Point; end: Point; view: Camera; action: Action }
 type Props = {
   client: BoardClient
+  canDraw: boolean
+  canUndo: boolean
+  canRedo: boolean
+  create: (input: Drawing) => Promise<void>
+  canAdd: boolean
+  retry: boolean
+  onSticky: () => void
   notes: Note[]
   editable: boolean
   children: ReactNode
@@ -61,8 +72,32 @@ function pinch(a: Point, b: Point) {
   }
 }
 
-export function Canvas({ client, notes, editable, children, view, setView }: Props) {
+export function Canvas({
+  client,
+  canDraw,
+  canUndo,
+  canRedo,
+  create,
+  canAdd,
+  retry,
+  onSticky,
+  notes,
+  editable,
+  children,
+  view,
+  setView,
+}: Props) {
   const surface = useRef<HTMLDivElement>(null)
+  const [tool, setTool] = useState<Tool>()
+  const [source, setSource] = useState<Note>()
+  function choose(next?: Tool) {
+    cancel()
+    setTool(next)
+    setSource(undefined)
+    setHand(false)
+    select([])
+    surface.current?.focus({ preventScroll: true })
+  }
   const [hand, setHand] = useState(false)
   const [space, setSpace] = useState(false)
   const [selection, select] = useState<string[]>([])
@@ -81,7 +116,11 @@ export function Canvas({ client, notes, editable, children, view, setView }: Pro
     return () => window.removeEventListener('blur', cancel)
   }, [])
   useEffect(() => {
-    if (!editable) cancel()
+    if (!editable) {
+      cancel()
+      setTool(undefined)
+      setSource(undefined)
+    }
   }, [editable])
 
   useEffect(() => {
@@ -115,7 +154,7 @@ export function Canvas({ client, notes, editable, children, view, setView }: Pro
     const noteId = target.closest('[data-note]')?.getAttribute('data-note')
     const note = noteId && notes.find((n) => n.id === noteId)
     const corner = target.closest('[data-corner]')?.getAttribute('data-corner')
-    const pan = panning || event.button === 1 || (event.pointerType === 'touch' && !note)
+    const pan = panning || event.button === 1 || (event.pointerType === 'touch' && !note && !tool)
     if (event.pointerType === 'touch') {
       if (touches.current.size >= 2) return
       touches.current.set(event.pointerId, point)
@@ -127,7 +166,14 @@ export function Canvas({ client, notes, editable, children, view, setView }: Pro
     }
     let action: Action
     if (pan) action = { kind: 'pan' }
-    else if (note) {
+    else if (tool && editable && canDraw) {
+      action = {
+        kind: 'draw',
+        tool,
+        source:
+          source ?? (note && note.type !== 'connector' && note.type !== 'frame' ? note : undefined),
+      }
+    } else if (note) {
       if (target.closest('.cycle')) return
       if (corner && editable && isCorner(corner)) action = { kind: 'resize', note, corner }
       else if (event.shiftKey) {
@@ -141,12 +187,10 @@ export function Canvas({ client, notes, editable, children, view, setView }: Pro
         return
       } else {
         if (!selection.includes(note.id) || target instanceof HTMLTextAreaElement) select([note.id])
-        if (target instanceof HTMLTextAreaElement || !editable) return
+        if (target instanceof HTMLTextAreaElement || !editable || note.from) return
         action = {
           kind: 'move',
-          notes: selection.includes(note.id)
-            ? notes.filter((n) => selection.includes(n.id))
-            : [note],
+          notes: members(notes, selection.includes(note.id) ? selection : [note.id]),
         }
       }
     } else action = { kind: 'select', previous: event.shiftKey ? selection : [] }
@@ -186,31 +230,63 @@ export function Canvas({ client, notes, editable, children, view, setView }: Pro
     if (drag?.pointer !== event.pointerId) return
     setDrag(undefined)
     const end = relative(event.currentTarget, event)
-    if (drag.action.kind === 'select') {
+    if (drag.action.kind === 'draw' && editable && canDraw) {
+      const { tool, source } = drag.action
+      const start = toBoard(drag.view, drag.start)
+      const stop = toBoard(drag.view, end)
+      const input = drawing(tool, start, stop)
+      if (tool.type === 'connector' && source) {
+        const target = targetAt(notes, stop)
+        if (!target || target.id === source.id) {
+          setSource(source)
+          return
+        }
+        input.from = source.id
+        input.to = target.id
+      }
+      choose()
+      void create(input)
+    } else if (drag.action.kind === 'select') {
       const box = marquee(toBoard(drag.view, drag.start), toBoard(drag.view, end))
       const hits = box.w || box.h ? notes.filter((n) => intersects(n, box)).map((n) => n.id) : []
       select([...new Set([...drag.action.previous, ...hits])])
     } else if (editable) {
-      for (const [id, patch] of preview({ ...drag, end }) ?? []) client.edit(id, patch)
+      client.gesture(preview({ ...drag, end }) ?? new Map())
     }
   }
 
   function keyboard(event: KeyboardEvent<HTMLDivElement>) {
     if (event.key === 'Escape') {
-      cancel()
-      setHand(false)
-      select([])
-      event.currentTarget.focus({ preventScroll: true })
+      choose()
       return
     }
-    if (event.target instanceof HTMLTextAreaElement || drag) return
+    if (event.target instanceof HTMLTextAreaElement || drag || event.nativeEvent.isComposing) return
     if (event.code === 'Space') {
       if (event.target instanceof Element && event.target.closest('.cycle')) return
       event.preventDefault()
       setSpace(true)
       return
     }
+    if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'z') {
+      event.preventDefault()
+      if (editable && (event.shiftKey ? canRedo : canUndo)) client.reverse(event.shiftKey)
+      return
+    }
     if (event.ctrlKey || event.metaKey || event.altKey) return
+    const key = event.key.toUpperCase()
+    if (key === 'V') choose()
+    if (key === 'H') {
+      choose()
+      setHand(true)
+    }
+    if (canDraw && editable) {
+      if (key === 'S' && !event.repeat) {
+        choose()
+        onSticky()
+      }
+      const next = tools.find((t) => t.key === key)
+      if (next) choose(next)
+    }
     const step = event.shiftKey ? 30 : 5
     const arrows: Record<string, Point> = {
       ArrowUp: { x: 0, y: -step },
@@ -233,18 +309,40 @@ export function Canvas({ client, notes, editable, children, view, setView }: Pro
         if (Object.keys(patch).length) client.edit(note.id, patch)
       }
     } else {
-      for (const [id, patch] of move(
-        notes.filter((n) => selection.includes(n.id)),
-        delta,
-      ))
-        client.edit(id, patch)
+      client.gesture(move(members(notes, selection), delta))
     }
   }
 
   const patches = drag && preview(drag)
   const box = drag?.action.kind === 'select' && marquee(drag.start, drag.end)
+  const scene = patches
+    ? resolveLinks(
+        notes.map((note) => {
+          const patch = patches.get(note.id)
+          return {
+            ...note,
+            x: patch?.x ?? note.x,
+            y: patch?.y ?? note.y,
+            w: patch?.w ?? note.w,
+            h: patch?.h ?? note.h,
+          }
+        }),
+      )
+    : notes
+  const objects = new Map(scene.map((n) => [n.id, n]))
+  const sketch =
+    drag?.action.kind === 'draw'
+      ? drawing(drag.action.tool, toBoard(drag.view, drag.start), toBoard(drag.view, drag.end))
+      : undefined
+  const tip =
+    drag?.action.kind === 'draw' && drag.action.tool.type === 'connector'
+      ? toBoard(drag.view, drag.end)
+      : undefined
+  const target = tip && targetAt(notes, tip)
+  const first = drag?.action.kind === 'draw' ? drag.action.source : source
   const stacks = new Map<string, string[]>()
   for (const n of notes) {
+    if (n.type === 'connector' || n.type === 'frame') continue
     const key = n.x + ',' + n.y
     const stack = stacks.get(key)
     if (stack) stack.push(n.id)
@@ -260,6 +358,7 @@ export function Canvas({ client, notes, editable, children, view, setView }: Pro
         tabIndex={0}
         ref={surface}
         data-pan={panning}
+        data-tool={tool?.type}
         style={{
           backgroundPosition: `calc(50% + ${view.x}px) calc(50% + ${view.y}px)`,
           backgroundSize: `${spacing}px ${spacing}px`,
@@ -284,36 +383,62 @@ export function Canvas({ client, notes, editable, children, view, setView }: Pro
           className="scene"
           style={{ transform: `translate(${view.x}px,${view.y}px) scale(${view.scale})` }}
         >
-          {notes.map((note) => {
-            const stack = stacks.get(note.x + ',' + note.y) ?? []
-            const next =
-              stack.length > 1 ? stack[(stack.indexOf(note.id) + 1) % stack.length] : undefined
-            return (
-              <Sticky
-                key={note.id}
-                note={note}
-                patch={patches?.get(note.id)}
-                scale={view.scale}
-                selected={selection.includes(note.id)}
-                single={selection.length === 1}
-                editable={editable}
-                stackSize={stack.length}
-                cycle={() => {
-                  if (next) {
-                    select([next])
-                    surface.current?.focus({ preventScroll: true })
-                  }
-                }}
-                focus={() => {
-                  if (!selection.includes(note.id)) select([note.id])
-                }}
-                watchSelection={(capture) => {
-                  client.beforeRemoteEdit = capture
-                }}
-                change={(patch) => client.edit(note.id, patch)}
+          <Lines objects={objects} selected={selection} select={select} scale={view.scale} />
+          {tip && drag ? (
+            <svg className="links" aria-hidden="true">
+              <line
+                x1={first?.x ?? toBoard(drag.view, drag.start).x}
+                y1={first?.y ?? toBoard(drag.view, drag.start).y}
+                x2={tip.x}
+                y2={tip.y}
+                stroke="#4338ca"
+                strokeDasharray="6 4"
+                strokeWidth={2 / view.scale}
+              />
+            </svg>
+          ) : (
+            sketch && (
+              <div
+                className="sketch-box"
+                data-kind={sketch.type}
+                style={{ width: sketch.w, height: sketch.h, left: sketch.x, top: sketch.y }}
               />
             )
-          })}
+          )}
+          {notes
+            .filter((note) => note.type !== 'connector')
+            .map((note) => {
+              const stack = stacks.get(note.x + ',' + note.y) ?? []
+              const next =
+                stack.length > 1 ? stack[(stack.indexOf(note.id) + 1) % stack.length] : undefined
+              return (
+                <Sticky
+                  key={note.id}
+                  note={note}
+                  patch={patches?.get(note.id)}
+                  scale={view.scale}
+                  selected={
+                    selection.includes(note.id) || first?.id === note.id || target?.id === note.id
+                  }
+                  single={!tool && selection.length === 1}
+                  editable={editable}
+                  stackSize={stack.length}
+                  cycle={() => {
+                    if (next) {
+                      select([next])
+                      surface.current?.focus({ preventScroll: true })
+                    }
+                  }}
+                  focus={() => {
+                    if (!selection.includes(note.id)) select([note.id])
+                  }}
+                  watchSelection={(capture) => {
+                    client.beforeRemoteEdit = capture
+                  }}
+                  change={(patch) => client.edit(note.id, patch)}
+                />
+              )
+            })}
         </div>
         {box && (
           <div
@@ -327,10 +452,81 @@ export function Canvas({ client, notes, editable, children, view, setView }: Pro
           />
         )}
       </div>
+      {editable && (
+        <div className="drawing-tools" role="group" aria-label="Drawing tools">
+          <button
+            aria-keyshortcuts="V"
+            aria-pressed={!tool && !hand}
+            onClick={() => choose()}
+            title="Select (V)"
+          >
+            Select
+          </button>
+          <button
+            disabled={!canAdd}
+            className="add-note"
+            title="Sticky note (S)"
+            aria-keyshortcuts="S"
+            onClick={() => {
+              choose()
+              onSticky()
+            }}
+          >
+            {retry ? 'Retry note' : '＋ Sticky note'}
+          </button>
+          {tools.map((t) => (
+            <button
+              disabled={!canDraw}
+              key={t.type}
+              title={t.label + ' (' + t.key + ')'}
+              aria-label={t.label}
+              aria-keyshortcuts={t.key}
+              aria-pressed={tool === t}
+              onClick={() => choose(tool === t ? undefined : t)}
+            >
+              {t.label}
+            </button>
+          ))}
+          <button
+            aria-label="Undo"
+            title="Undo (Ctrl/⌘ Z)"
+            disabled={!canUndo}
+            onClick={() => {
+              surface.current?.focus({ preventScroll: true })
+              client.reverse(false)
+            }}
+          >
+            ↶
+          </button>
+          <button
+            aria-label="Redo"
+            title="Redo (Ctrl/⌘ Shift Z)"
+            disabled={!canRedo}
+            onClick={() => {
+              surface.current?.focus({ preventScroll: true })
+              client.reverse(true)
+            }}
+          >
+            ↷
+          </button>
+        </div>
+      )}
+      {tool && (
+        <div className="tool-tip" role="status">
+          {tool.type === 'connector'
+            ? source
+              ? 'Choose the other shape'
+              : 'Drag between shapes or click two shapes'
+            : 'Click or drag to place ' + tool.label.toLowerCase()}
+        </div>
+      )}
       <div className="canvas-tools" role="group" aria-label="Canvas controls">
         <button
+          aria-keyshortcuts="H"
           aria-pressed={hand}
           onClick={() => {
+            setTool(undefined)
+            setSource(undefined)
             setHand(!hand)
             surface.current?.focus({ preventScroll: true })
           }}

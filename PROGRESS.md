@@ -1,6 +1,6 @@
 # Project status
 
-**27 December 2026 · Phase 6 verified locally.** Shared sticky boards now support navigation, selection, movement and resizing. Phase 7 covers drawing tools. Hosted CI, deployment and live evaluation remain pending.
+**27 December 2026 · Phase 7 verified locally.** All six drawing tools and personal undo and redo are available to editors. Phase 8 covers presence, evaluation hooks and concurrent clients. Hosted CI, deployment and live evaluation remain pending.
 
 ## Documentation review
 
@@ -117,8 +117,25 @@ Local changes after `fa1d2ec` on Node 20.19.0. `pnpm check` passed formatting, l
 - **Test environment.** The sandbox blocked the runner socket. Ran the integration suites with local Docker access. One extra simultaneous storage fixture exhausted Docker network pools. Retrying after teardown succeeded. Initial browser assertions assumed exact fractional CSS pixels and identical footer heights for both roles. The test now allows 0.01 pixel in pan distances, centres against each viewport and compares stored geometry exactly.
 - **Scope.** The existing DOM text editor preserves native selection and Yjs anchors. Camera and selection use React state. Group movement issues one update per affected sticky. Personal undo belongs to Phase 7 and the 2,000-object benchmark belongs to Phase 12. Deployment and live checks remain open.
 
+## Phase 7 review and verification · 27 December 2026
+
+Local changes after `78306ac` on Node 20.19.0. `pnpm check` passed formatting, lint, dependency boundaries, production builds, strict types and 91 tests. All six integration suites passed together via `pnpm exec tsx --test --test-concurrency=1 tests/*.integration.ts` with disposable Docker storage and Chrome. Hosted checks, deployment and live evaluation remain open.
+
+- **Drawing.** The [browser test](tests/drawing.integration.ts) created and reopened all six types. It edited sticky and standalone text, used the rectangle shortcut, resized a rectangle and an ellipse, linked them and moved the rectangle inside a frame. The line followed the shape, the viewer had no drawing controls and a dangling endpoint returned HTTP 400 without a write.
+- **Collaboration.** The owner moved a frame 45 units right and 38 down while an independent editor was offline. After the editor rejoined, one undo restored the frame, its contents and the connector while retaining the editor’s label. Redo and both reloads preserved the label. Creation undo and redo also preserved identity.
+- **Review.** Medium severity. A connector close to horizontal produced a smaller projected height than the stored input schema allows. The response schema now permits zero through the board span for attached lines. A frame title intercepted its central grip. Narrowing the title restored dragging. At 200% zoom the floating toolbar intercepted the canvas test’s drag. Moving tools to the left on desktop restored that path. The account suite caught a changed rejection message. Restored the original message and reran the suite.
+- **History.** Medium severity. A delayed creation confirmation could put a later edit below its own creation. The operation ID now enters the local history once, when the creating replica sees it in shared state. [Client tests](tests/board-client.test.ts) check both message orders and redo invalidation. Group validation and concurrent shared text are covered by [replica tests](packages/crdt/test/board.test.ts).
+- **Scope.** Frame membership uses full containment at the start of a move. Connector attachment uses two endpoint IDs. History belongs to the current board tab and resets on reload or loss of edit access. Creation undo hides the object and its dependent lines until redo. Shared AI undo and persistent offline recovery remain separate work.
+
+## Phase 7 pre-commit review · 27 December 2026
+
+Reviewed the working tree after `78306ac` against the six drawing tasks. The review covered creation and retry order, server checks, socket validation, frame moves, connector projection and per-editor history.
+
+- **High severity · Undo order.** Move A, create B and move B. Have another editor overwrite B’s position. A single undo reverted the older move of A from 42 to 10. Yjs skipped the superseded move of B and continued into A because the REST creation was recorded separately. The [replica](packages/crdt/src/board.ts) now offers Yjs one edit at a time. The [local history](apps/web/src/board/history.ts) decides which board action comes next. The [regression](tests/board-client.test.ts) checks that undo hides B first, the next undo restores A and both redos keep the other editor’s position of 85.
+- **Local checks.** The regression failed on the original implementation and again against the stale package build. After rebuilding the CRDT package, both focused suites passed with 26 tests. On Node 20.19.0, `pnpm check` passed with 92 tests, including strict type checks, formatting, lint, builds and dependency boundaries. All six suites passed in one serial run of `pnpm exec tsx --test --test-concurrency=1 tests/*.integration.ts` with disposable Docker storage and Chrome. This included the two-editor offline merge, drawing, reload, authentication, storage and role-change checks. Hosted verification remains pending.
+
 ## Next session
 
-Start [Phase 7](TASKS.md#phase-7-drawing-tools) with standalone text and shape creation. Check gesture grouping when implementing undo.
+Start [Phase 8](TASKS.md#phase-8-realtime-collaboration) with authenticated presence and disconnect cleanup. Then test the gated evaluation routes and independent clients.
 
 For future entries, include date, commit, environment, completed task, command or scenario, observed outcome, remaining issue and next step. Keep local and deployed evidence separate.

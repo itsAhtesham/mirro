@@ -1,17 +1,21 @@
+import { resolveLinks } from './drawing.js'
 import * as Y from 'yjs'
 import { z } from 'zod'
 
 import {
   boardPatch,
-  noteInput,
   objectId,
-  sticky,
+  storedObject,
   textLimit,
+  validLinks,
   type Note,
   type Patch,
 } from './protocol.js'
 
-const newNote = noteInput.extend({ id: objectId })
+const newNote = storedObject
+  .extend({ text: storedObject.shape.text.max(textLimit) })
+  .refine(validLinks)
+const local = Symbol('gesture')
 const plainText = z.array(z.strictObject({ insert: z.string() }))
 
 // Keep the common prefix and suffix as shared characters, including surrogate pairs.
@@ -48,32 +52,70 @@ export class Board {
     Y.applyUpdate(this.doc, data)
   }
 
+  // Only browser replicas need history. Apply, replay and server writes have other origins.
+  private history?: Y.UndoManager
+  trackEdits() {
+    this.history ??= new Y.UndoManager(this.objects, {
+      trackedOrigins: new Set([local]),
+      captureTimeout: 0,
+    })
+    return this.history
+  }
+
+  reverse(redo: boolean) {
+    const history = this.trackEdits()
+    // Yjs normally skips overwritten entries until it finds an inverse. Expose
+    // one gesture at a time because REST creations sit between tracked edits.
+    const key = redo ? 'redoStack' : 'undoStack'
+    const remaining = history[key]
+    const step = remaining.pop()
+    if (!step) return
+    history[key] = [step]
+    try {
+      let changed = false
+      const bytes = this.capture(() => {
+        changed = (redo ? history.redo() : history.undo()) !== null
+      })
+      return changed ? bytes : undefined
+    } finally {
+      history[key] = remaining
+    }
+  }
+
+  visibility(id: string, visible: boolean) {
+    const map = this.objects.get(this.storedId(id) ?? id)
+    if (!(map instanceof Y.Map)) throw new InvalidPatch('Unknown object')
+    // Preserve the shared text and identity for edits that arrive during an undo.
+    return this.change(() => map.set('hidden', !visible))
+  }
+
   notes(): Note[] {
     if (this.doc.share.size !== 1 || this.doc.store.pendingStructs || this.doc.store.pendingDs) {
       throw new Error('Unexpected root or missing dependencies')
     }
     const notes: Note[] = []
     for (const [id, map] of this.objects) {
-      if (!(map instanceof Y.Map) || map.size !== 6) throw new Error('Invalid object')
+      if (!(map instanceof Y.Map)) throw new Error('Invalid object')
+      if (map.has('id')) throw new Error('Unexpected identifier')
+      const fields: Record<string, unknown> = Object.fromEntries(map.entries())
+      const hidden = map.get('hidden')
+      if (map.has('hidden') && typeof hidden !== 'boolean') throw new Error('Invalid visibility')
+      delete fields.hidden
       const text: unknown = map.get('text')
       if (!(text instanceof Y.Text) || !plainText.safeParse(text.toDelta()).success)
         throw new Error('Expected shared text')
-      notes.push(
-        sticky.parse({
-          id,
-          type: map.get('type'),
-          x: map.get('x'),
-          y: map.get('y'),
-          w: map.get('w'),
-          h: map.get('h'),
-          text: text.toString(),
-        }),
-      )
+      const note = storedObject.parse({ ...fields, id, text: text.toString() })
+      if (!validLinks(note)) throw new Error('Invalid connector')
+      if (!hidden) notes.push(note)
     }
-    return notes.sort((a, b) => a.id.localeCompare(b.id))
+    return resolveLinks(notes.sort((a, b) => a.id.localeCompare(b.id)))
   }
 
-  private change(edit: () => void) {
+  private change(edit: () => void, origin?: symbol) {
+    return this.capture(() => this.doc.transact(edit, origin))
+  }
+
+  private capture(edit: () => void) {
     // Capture just this transaction. A state-vector diff also resends old deletions.
     let delta: Uint8Array | undefined
     const capture = (bytes: Uint8Array) => {
@@ -81,7 +123,7 @@ export class Board {
     }
     this.doc.on('update', capture)
     try {
-      this.doc.transact(edit)
+      edit()
       return delta ?? Y.encodeStateAsUpdate(this.doc, Y.encodeStateVector(this.doc))
     } finally {
       this.doc.off('update', capture)
@@ -112,6 +154,12 @@ export class Board {
   create(input: Note) {
     const { id, text, ...fields } = newNote.parse(input)
     if (this.storedId(id)) throw new Error('Duplicate object')
+    for (const endpoint of [fields.from, fields.to]) {
+      if (!endpoint) continue
+      const target = this.objects.get(this.storedId(endpoint) ?? endpoint)
+      if (!(target instanceof Y.Map) || target.get('hidden') || target.get('type') === 'connector')
+        throw new InvalidPatch('Unknown connector target')
+    }
     return this.change(() => {
       const map = new Y.Map<unknown>()
       for (const [key, value] of Object.entries(fields)) map.set(key, value)
@@ -121,6 +169,18 @@ export class Board {
   }
 
   patch(id: string, input: Patch) {
+    return this.patchMany(new Map([[id, input]]))
+  }
+
+  patchMany(patches: ReadonlyMap<string, Patch>) {
+    // Validate the whole gesture before mutating any member. Yjs transactions do not roll back.
+    const edits = Array.from(patches, ([id, input]) => this.prepare(id, input))
+    return this.change(() => {
+      for (const edit of edits) edit()
+    }, local)
+  }
+
+  private prepare(id: string, input: Patch) {
     const result = boardPatch.safeParse(input)
     if (!result.success) throw new InvalidPatch('Invalid note change')
     const changes = result.data
@@ -134,12 +194,12 @@ export class Board {
       changes.text.length >= text.length
     )
       throw new InvalidPatch('Shorten the merged note before adding text')
-    return this.change(() => {
+    return () => {
       for (const [key, value] of Object.entries(changes)) {
         if (key !== 'text') map.set(key, value)
       }
       if (changes.text !== undefined) editText(text, changes.text)
-    })
+    }
   }
 
   // Incoming binary changes are applied only to a disposable copy. In this prototype
@@ -156,12 +216,26 @@ export class Board {
     copy.apply(this.snapshot())
     const entries = [...copy.objects.entries()].map(([id, map]) => {
       if (!(map instanceof Y.Map)) throw new Error('Invalid object')
-      return { id, map, text: map.get('text') }
+      return {
+        id,
+        map,
+        text: map.get('text'),
+        type: map.get('type'),
+        from: map.get('from'),
+        to: map.get('to'),
+      }
     })
     copy.apply(data)
     if (
       entries.length !== copy.objects.size ||
-      entries.some(({ id, map, text }) => copy.objects.get(id) !== map || map.get('text') !== text)
+      entries.some(
+        ({ id, map, text, type, from, to }) =>
+          copy.objects.get(id) !== map ||
+          map.get('text') !== text ||
+          map.get('type') !== type ||
+          map.get('from') !== from ||
+          map.get('to') !== to,
+      )
     ) {
       throw new Error('Cannot replace shared objects')
     }

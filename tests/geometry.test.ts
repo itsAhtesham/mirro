@@ -1,3 +1,4 @@
+import { members } from '../apps/web/src/board/tools.js'
 import { expect, it } from 'vitest'
 import {
   coordinateLimit,
@@ -72,4 +73,11 @@ it('places a new note near the visible centre after pan and zoom', () => {
   const camera = { x: -48, y: 60, scale: 2 }
   expect(placement(camera, [])).toEqual({ x: 24, y: -30 })
   expect(placement(camera, [note])).toEqual({ x: 154, y: -30 })
+})
+
+it('includes fully enclosed frame children only once and excludes partial overlap', () => {
+  const frame: Note = { ...note, id: 'frame', type: 'frame', w: 400, h: 400 }
+  const partial = { ...note, id: 'partial', x: note.x + 170 }
+  const link: Note = { ...note, id: 'link', type: 'connector', from: note.id, to: partial.id }
+  expect(members([frame, note, partial, link], [frame.id, note.id, link.id])).toEqual([frame, note])
 })

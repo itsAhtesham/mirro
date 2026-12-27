@@ -57,12 +57,15 @@ export function Sticky({
       data-x={x}
       data-y={y}
       data-selected={selected}
+      data-type={note.type}
       className="sticky"
       style={{ width: w, height: h, left: x, top: y }}
     >
       <button
         className="grip"
-        aria-label={editable ? 'Move note' : 'Select note'}
+        aria-label={
+          editable ? (note.type === 'sticky' ? 'Move note' : 'Move ' + note.type) : 'Select note'
+        }
         title="Shift-click to select more notes"
         aria-pressed={selected}
         onFocus={focus}
@@ -70,8 +73,22 @@ export function Sticky({
         <span aria-hidden="true" />
       </button>
       <textarea
-        aria-label="Sticky note"
-        placeholder="Write an idea…"
+        aria-label={
+          note.type === 'sticky'
+            ? 'Sticky note'
+            : note.type === 'text'
+              ? 'Text'
+              : note.type + ' label'
+        }
+        placeholder={
+          note.type === 'sticky'
+            ? 'Write an idea…'
+            : note.type === 'frame'
+              ? 'Frame title'
+              : note.type === 'text'
+                ? 'Type here…'
+                : ''
+        }
         ref={editor}
         maxLength={textLimit}
         onFocus={() => {

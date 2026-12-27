@@ -35,15 +35,20 @@ Implemented [workspace handlers](../apps/api/src/workspaces.ts) and [role change
 
 The browser places the invitation in a URL fragment and sends it in the acceptance body after confirmation. Treat the full link as private. Revoking a pending link stops future use. Manage an accepted member through their role.
 
-## Local sticky demo · Phase 3
+## Local board demo · Phases 3–7
 
 Only `pnpm dev:board` enables the demo in the standard development commands. It uses the first seeded board and lets anyone on the local demo choose a test role. Keep the demo private. The evaluation surface below remains planned for Phase 8.
 
 - Send a JSON string (`"owner"`, `"editor"` or `"viewer"`) to `POST /api/demo/session`. It returns `{board, token}`. Restarting sync replaces these temporary tokens.
-- Send `Authorization: Bearer <token>` to `GET /api/boards/{board_id}/objects`. Owners and editors can POST a sticky to that path or PATCH fields at `/api/boards/{board_id}/objects/{id}`. See the [input schemas](../packages/crdt/src/protocol.ts). An optional UUID `Idempotency-Key` identifies a retry and becomes the object ID on creation. Reusing a key with another actor, command or payload returns 409.
+- Send `Authorization: Bearer <token>` to `GET /api/boards/{board_id}/objects`. Owners and editors can POST any of the six types to that path or PATCH fields at `/api/boards/{board_id}/objects/{id}`. See the [input schemas](../packages/crdt/src/protocol.ts). An optional UUID `Idempotency-Key` identifies a retry and becomes the object ID on creation. Reusing a key with another actor, command or payload returns 409.
 - Open `/sync/{board_id}` and send a `join` message with the token. The server returns `state` with the generation, current role and base64 Yjs data. Each `edit` carries a UUID, generation and base64 update. A committed edit produces an `update` broadcast and an `ack` for its sender. A rejected demo edit produces an `error` and closes the connection. Account sessions can keep a read subscription after a write denial.
 
 The demo normalizes object and operation UUIDs to lowercase before lookup and request comparison. Bearer tokens remain case-sensitive. A client retrying an unconfirmed creation must reuse both the key and original body. POST and PATCH reject unpaired UTF-16 surrogates and direct text values over 4,096 UTF-16 units. GET can return [longer merged text](CRDT.md#phase-31-editing-rules).
+
+### Local drawing fields · Phase 7
+
+All six types accept the common creation fields. Coordinates give the centre. Input dimensions use the existing 80–2,000 range. A connector can also provide `from` and `to` UUIDs for two distinct visible objects on this board. Both must be present together. A connector cannot target another connector. Omitting both creates a free line. GET computes attached line bounds from the current endpoints, so a horizontal or vertical span can be zero. PATCH can change labels and free geometry. Endpoint references are fixed at creation. The local writer checks access before resolving a reference.
+
 
 ## Required evaluation surface · S1–S2
 

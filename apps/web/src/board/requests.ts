@@ -1,3 +1,5 @@
+import type { Note } from '@mirro/crdt'
+export type Drawing = Omit<Note, 'id'>
 export const requestTimeoutMs = 5000
 
 export function isTemporary(status: number) {
@@ -6,17 +8,12 @@ export function isTemporary(status: number) {
 
 // Keep the entire command until the server reports a definite outcome. The board
 // may already contain this note when a lost response prompts a retry.
-export function createRequest(position: { x: number; y: number }) {
+export function createRequest(drawing: Drawing) {
   return {
     id: crypto.randomUUID(),
-    body: JSON.stringify({
-      type: 'sticky',
-      x: position.x,
-      y: position.y,
-      w: 232,
-      h: 204,
-      text: '',
-    }),
+    body: JSON.stringify(drawing),
+    recorded: false,
+    confirmed: false,
   }
 }
 

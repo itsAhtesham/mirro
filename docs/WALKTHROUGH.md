@@ -24,6 +24,8 @@ For Phase 5, show a board invitation and the [transaction that consumes it](../p
 
 For Phase 6, open the same board in two tabs. Zoom one tab to 200% and drag 60 pixels. The [canvas](../apps/web/src/board/canvas.tsx) divides that distance by the starting scale. The [geometry functions](../apps/web/src/board/geometry.ts) produce a 30-unit movement. During a resize the opposite corner stays fixed because the centre shifts by half the actual size change. Escape discards the preview. On release each changed note sends one patch through the existing Yjs writer. Group moves send one update per note, so other tabs can see individual updates arrive. Pan, selection and cycling overlapping notes stay in the tab.
 
+For Phase 7, draw a frame around a rectangle and connect the rectangle to an ellipse outside it. The [drawing rules](../apps/web/src/board/tools.ts) collect fully enclosed objects once at pointer-down. The [board](../packages/crdt/src/board.ts) validates the group before one transaction. The [line projection](../packages/crdt/src/drawing.ts) follows the new positions without storing a second copy of the endpoints. Use the [two-editor test](../tests/drawing.integration.ts) to show a label typed offline arriving after the move. Undo the movement and show that the label stays. Explain how [personal history](../apps/web/src/board/history.ts) distinguishes an edit made here from a remote update. Creation undo hides the shared object, so redo can recover its ID and text.
+
 ## Suggested rehearsal
 
 | Minutes | Demonstration |

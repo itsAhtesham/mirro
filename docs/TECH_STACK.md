@@ -12,7 +12,7 @@ The scaffold uses pnpm workspaces, React, Vite, Fastify and Zod. The database pa
 | --- | --- | --- |
 | Repository | pnpm workspaces, optional Turborepo | Share schemas and board commands between processes. Verify a clean install and build. |
 | Web | React, Vite, Tailwind CSS, shadcn/ui | Compose the workspace shell, dialogs and controls. Verify keyboard focus and accessible menus. |
-| Canvas | Transformed DOM scene for Phase 6 | Keep the native sticky editor and its Yjs caret anchors. Compare rendering approaches for shapes in Phase 7 and measure pan and zoom with 2,000 objects in Phase 12. |
+| Canvas | Transformed HTML scene and SVG connectors | Keep native text selection and Yjs anchors across the six drawing types. SVG projects attached lines from object bounds. Measure redraw and pan cost at 2,000 objects in Phase 12. |
 | Local UI | React state for the board viewport, tool and selection | These values belong to one tab. Verify that a second browser opens with its own view. |
 | Collaboration | Yjs and ws, proposed IndexedDB via y-indexeddb | The [local adapter](CRDT.md#phase-3-prototype) gives the writer control over admission, persistence and delivery. Test persistent offline storage in Phase 9. |
 | API | Node.js, Fastify, Zod | Reuse validated request schemas. Assert exact evaluation payloads in contract tests. |
