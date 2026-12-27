@@ -1,6 +1,6 @@
 # Submission deployment plan
 
-The [Railway image](#railway-package) was tested locally. Publication remains paused pending owner approval. The competition requires a live link, enabled evaluation hooks and an eligible public repository. The local package still needs verification on the actual host.
+The [live deployment](https://mirro-production-7b29cc7e.up.railway.app) runs the [Railway package](#railway-package) with evaluation enabled. The [verification record](../PROGRESS.md#railway-verification) lists the tested revision, browser scenarios and AI results.
 
 ## Local Phase 9 migration and browser recovery
 

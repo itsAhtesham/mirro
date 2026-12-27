@@ -1,6 +1,6 @@
 # Project status
 
-**27 December 2026 · Phase 14 local verification.** M1–M6 passed local checks. Optional Phase 13 work is deferred. The live candidate, timed walkthrough and portal submission are pending. Publication remains paused at the owner’s request.
+**27 December 2026 · Phase 15 release.** The [live deployment](https://mirro-production-7b29cc7e.up.railway.app) is running on Railway. Remaining work includes hosted QA, the timed walkthrough and submission.
 
 ## Documentation review
 
@@ -19,8 +19,8 @@ Use strict TypeScript throughout the application and tests. Follow the [modular 
 
 - Confirm the portal deadline because the stated duration differs from the dates. The public repository was created after the captured unlock date. Check any additional eligibility rules before submission.
 - Repeat the 2,000-object benchmark on the deployed revision. Confirm the browser access flow for evaluation if additional portal instructions appear.
-- The proposed shared undo permits any current editor or owner to reverse a safe AI action. Read-only participants see the result. The screenshots do not settle later conflicting edits or grant viewers write access.
-- Groq is configured locally. Choose a host and configure its worker credentials before the hosted AI check.
+- Shared undo permits any current editor or owner to reverse a safe AI action. Read-only participants see the result. The screenshots do not settle later conflicting edits or grant viewers write access.
+- Railway hosts the app and private database. Check trial availability and provider quota during judging.
 
 ## Phase 0 complete · 22 December 2026
 
@@ -253,10 +253,27 @@ The first web build caught an optional cache flag passed as undefined. After def
 
 The screenshots leave object dimensions unspecified. Mirro accepts 1–2,000 units per input axis so small API objects can replicate through the same document. New drawings retain their defaults and 80-unit drag minimum. Resizing one axis preserves an existing smaller dimension on the other axis.
 
-The first build caught an optional preview height. The renderer now falls back to the saved height. Local `pnpm check` passed with 104 unit tests. The canvas, drawing and [evaluation](tests/evaluation.integration.ts) suites passed in an isolated copy with Chrome and disposable PostgreSQL. Owner and viewer saw a 100 × 40 text box and its 64 × 32 resize. POST and PATCH rejected zero, negative and oversized input. Local `pnpm smoke` passed for all four services. Hosted verification is pending.
+The first build caught an optional preview height. The renderer now falls back to the saved height. Local `pnpm check` passed with 104 unit tests. The canvas, drawing and [evaluation](tests/evaluation.integration.ts) suites passed in an isolated copy with Chrome and disposable PostgreSQL. Owner and viewer saw a 100 × 40 text box and its 64 × 32 resize. POST and PATCH rejected zero, negative and oversized input. Local `pnpm smoke` passed for all four services. Hosted verification is recorded below.
+
+## Railway verification
+
+27 December 2026 · Deployed `dffb3a6` from the public GitHub main branch to the [Railway app](https://mirro-production-7b29cc7e.up.railway.app) using an archive of tracked Docker inputs. One public app replica serves the web client, API, sync and worker. PostgreSQL uses a private address and persistent storage. The trial was active with no payment method. This upload deploys a specific revision. Future code changes require a new deployment.
+
+- Anonymous HTTPS requests to `/`, `/health` and `/offline.js` returned 200. The initial startup probe retried while migration ran. Both services reached success. Chrome verified account creation, session recovery after reload, a saved edit and an editor invitation.
+- The public evaluator returned one board and four role tokens. The six object types, concurrent creation and update, viewer and commenter write denial, cursor presence and reconnect passed. Two clients rendered a 100 × 40 text object and its 64 × 32 resize. Invalid dimensions returned 400.
+- The [collaboration scenarios](tests/evaluation.integration.ts) converged across six Chrome processes with two writer identities and across eleven distinct writers in one process. The first local harness invocation missed the ID parser. Loading that import let both runs finish. The same-object checks took 952 ms and 1,104 ms respectively. These timings measure convergence.
+- With synthetic content, Groq grouped notes, created a connected architecture diagram and produced a summary with action items. A second editor undid each action. Both windows and a fresh API read returned to the initial state every time.
+
+## Submission documentation
+
+27 December 2026 · Documentation for the Railway release. The submission form adds a repository checklist to the [brief](docs/REQUIREMENTS.md). The [README](README.md) now describes local setup, account registration, role logins, feature evidence and AI assistance. [ARCHITECTURE.md](ARCHITECTURE.md) explains deployed services, data ownership, edit recovery and shared undo.
+
+In a clean Chrome profile, the README origin returned HTTP 200 and displayed registration. One fresh evaluator POST returned four tokens. Separate tabs joined as owner, editor, commenter and viewer. No test credentials are published. During a separate account rehearsal, the first script assumed registration opened a board. The app opened the dashboard. The next run verified invites and live typing but stopped on a text mismatch before reconnect. A rerun with explicit input values verified offline reload, merge with online edits, role changes, a denied viewer write, sign-out, password login and persistence in the saved board. The initial text discrepancy remains unexplained.
+
+Local `pnpm check` passed with 104 unit tests, including strict type checks, lint and a production build.
 
 ## Next session
 
-Prioritize the timed rehearsal and the remaining [mandatory QA and release checks](TASKS.md#phase-14-quality-assurance). Publication requires owner approval and a hosting target. Keep [Phase 13](TASKS.md#phase-13-additional-features) deferred until mandatory work is complete.
+Prioritize the timed rehearsal and the remaining [mandatory QA and release checks](TASKS.md#phase-14-quality-assurance). Keep [Phase 13](TASKS.md#phase-13-additional-features) deferred until mandatory work is complete.
 
 For future entries, include date, commit, environment, completed task, command or scenario, observed outcome, remaining issue and next step. Keep local and deployed evidence separate.

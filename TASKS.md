@@ -25,7 +25,7 @@ Check a task only after verifying it. Finish a phase when its acceptance criteri
 - [x] Configure ESLint and Prettier. Check for circular imports and prevent shared packages from importing apps.
 - [x] Add root scripts and CI for formatting, linting, type checks, tests and builds. Include a smoke test for each app.
 - [x] Prepare Docker Compose, placeholder environment configuration and documented startup commands.
-- [ ] Select a host supporting HTTPS, WebSockets and background workers. Groq and its local credential passed the [Phase 11 check](docs/TESTING.md#ai-facilitator).
+- [x] Select a host supporting HTTPS, WebSockets and background workers. Groq and its local credential passed the [Phase 11 check](docs/TESTING.md#ai-facilitator).
 
 **Acceptance criteria** — From a fresh checkout, install with the lockfile, start all four processes and run the same checks as CI. Confirm no private files are tracked. Record the repository eligibility check.
 
@@ -156,13 +156,13 @@ Check a task only after verifying it. Finish a phase when its acceptance criteri
 - [x] Implement `PATCH /api/boards/{board_id}/objects/{id}` and preserve unspecified fields.
 - [x] Verify small API objects across two open browsers, retain drawing defaults and reject invalid dimensions.
 - [x] Exercise all four bearer tokens, invalid credentials and isolation between two evaluation sessions.
-- [ ] Deploy the web, API and sync services with HTTPS and secure WebSockets. Enable evaluation hooks on the live test deployment.
+- [x] Deploy the web, API and sync services with HTTPS and secure WebSockets. Enable evaluation hooks on the live test deployment.
 - [ ] Configure trusted proxy addresses for the deployment. Verify separate authentication limits for distinct source IPs and reset after the limit window.
 - [x] Issue concurrent REST writes before and during browser sessions. Compare live views, reopened boards and GET results.
 - [x] Run six independent browsers editing simultaneously and check for lost edits.
 - [x] Run a separate 10+ concurrent editor test including same-object changes. Capture initial load and concurrency timings.
 
-**Local evidence.** The [evaluation suite](tests/evaluation.integration.ts) provisioned four roles and compared independent Chrome replicas against REST. [Local TLS](tests/tls.integration.ts) and proxy tests cover the local stack. Deployment and public verification are paused at the owner’s request.
+**Evidence.** The [evaluation suite](tests/evaluation.integration.ts) provisioned four roles and compared independent Chrome replicas against REST. [Local TLS](tests/tls.integration.ts) and proxy tests cover the local stack. The [Railway results](PROGRESS.md#railway-verification) include both live collaboration runs.
 
 **Acceptance criteria** — On the live URL, verify exact evaluation payloads and role enforcement. Both concurrency runs converge without losing independent edits. Cursors disappear on disconnect and API changes appear without refresh.
 
@@ -211,7 +211,7 @@ Check a task only after verifying it. Finish a phase when its acceptance criteri
 - [x] Test shared undo by a different editor after reconnect. Preserve unrelated edits and surface conflicts with later work.
 - [x] Exercise provider timeout, malformed output, role revocation and worker restart after commit.
 
-**Local evidence.** The [Groq run and deterministic checks](PROGRESS.md#phase-11-ai-facilitator--27-december-2026) passed on disposable boards. Hosted acceptance is pending while publication is paused.
+**Evidence.** The [Groq run and deterministic checks](PROGRESS.md#phase-11-ai-facilitator--27-december-2026) passed on disposable boards. The [Railway results](PROGRESS.md#railway-verification) cover live execution and shared undo.
 
 **Acceptance criteria** — Run [all three workflows](docs/AI.md) on the live deployment with a real provider. Observe progress and one synchronized result per job. A second editor can reverse each clean result once, viewers observe the change and retries produce no duplicates.
 
@@ -225,7 +225,7 @@ Check a task only after verifying it. Finish a phase when its acceptance criteri
 - [x] Measure G2 smooth panning over a fixed route. Record frame times and visible stalls.
 - [ ] Repeat the same live measurements after changes. Check editing, selection and sync at scale.
 
-**Local evidence.** The [benchmark](PROGRESS.md#phase-12-performance--27-december-2026) repeated all measurements after viewport filtering and verified selection, movement and two-client synchronization. The live repeat awaits publication.
+**Local evidence.** The [benchmark](PROGRESS.md#phase-12-performance--27-december-2026) repeated all measurements after viewport filtering and verified selection, movement and two-client synchronization. The hosted benchmark is pending.
 
 **Acceptance criteria** — Demonstrate a live 2,000-object board loading in under 2 seconds. Report individual timings and panning behaviour separately using the [measurement protocol](docs/TESTING.md#measurement-protocol). Record misses and any remaining stalls.
 
@@ -252,7 +252,7 @@ Check a task only after verifying it. Finish a phase when its acceptance criteri
 - [x] From a clean checkout, run formatting, linting, strict type checks, builds and unit tests for all workspaces.
 - [x] Run database, API, sync and worker integration tests with isolated fixtures.
 - [x] Run browser tests for M1–M6, including reconnect, history, comment permissions and shared AI undo.
-- [ ] Repeat the exact evaluator contract, six-browser and 10+ editor scenarios on the live candidate.
+- [x] Repeat the exact evaluator contract, six-browser and 10+ editor scenarios on the live candidate.
 - [ ] Repeat the live 2,000-object measurements and verify each included Phase 13 feature.
 - [x] Run an isolated PostgreSQL dump and restore. Verify replay, duplicate delivery and independent edits on the restored copy.
 - [ ] Exercise deployment recovery with the chosen hosting provider and confirm the public endpoints recover.
@@ -260,7 +260,7 @@ Check a task only after verifying it. Finish a phase when its acceptance criteri
 - [x] Keep the board header steady while typing and verify focus, persistence and delayed sync feedback in Chrome.
 - [ ] Update setup commands, configuration examples, known limitations and walkthrough evidence. Rehearse once.
 
-**Local evidence.** [The Phase 14 results](PROGRESS.md#phase-14-local-verification) cover the clean checkout, browser matrix, real-provider run and recovery drill. The walkthrough needs a timed rehearsal. Hosted verification awaits a deployment.
+**Local evidence.** [The Phase 14 results](PROGRESS.md#phase-14-local-verification) cover the clean checkout, browser matrix, real-provider run and recovery drill. The walkthrough needs a timed rehearsal. The [Railway results](PROGRESS.md#railway-verification) cover the first hosted checks.
 
 **Acceptance criteria** — Record the tested revision and results for every row of the [acceptance matrix](docs/TESTING.md#acceptance-matrix). Confirm a clean build, passing mandatory live checks and no unresolved critical regressions. Identify any failed or untested cases explicitly.
 
@@ -269,9 +269,11 @@ Check a task only after verifying it. Finish a phase when its acceptance criteri
 **Depends on** [Phase 14](#phase-14-quality-assurance).
 
 - [x] Prepare the local application image and private PostgreSQL queue. Verify recovery and the single public port with disposable storage.
-- [ ] Recheck portal fields, repository creation time and the deadline. Verify public GitHub access in a signed-out browser.
+- [x] Check the submission form and confirm signed-out access to the live app and public GitHub repository.
+- [x] Prepare the [README](README.md), [`.env.example`](.env.example) and [root architecture guide](ARCHITECTURE.md). Test four temporary logins.
+- [ ] Verify the published files and both portal links. Recheck repository creation after unlock and the submission deadline.
 - [ ] Review repository history and release artifacts for credentials, private screenshots and local configuration.
-- [ ] Deploy the verified revision following the [release checklist](docs/DEPLOYMENT.md). Confirm storage, worker, HTTPS, WebSocket and evaluation flag health.
+- [x] Deploy the verified revision following the [release checklist](docs/DEPLOYMENT.md). Confirm storage, worker, HTTPS, WebSocket and evaluation flag health.
 - [ ] Repeat mandatory checks on the final live URL. Record the URL, revision, environment and results. Retest any last-minute changes.
 - [ ] Rehearse the [20-minute walkthrough](docs/WALKTHROUGH.md) using actual code for CRDT conflicts, snapshot and update storage and shared AI undo.
 - [ ] Submit the live link and public repository through the portal before 27 December 2026, 11:59 PM IST.

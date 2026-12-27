@@ -13,12 +13,25 @@ The three local captures are named `Screenshot from 2026-12-21 HH-MM-SS.png`. Th
 | S1 · 19-03-29 | Round rules, overview, expected services and test hooks |
 | S2 · 19-03-37 | Test and repository conditions, M1–M6, G1–G2 and bonus |
 | S3 · 19-04-30 | Bonus, evaluation table and walkthrough prompts |
+| Portal · Before you submit | Submission checklist, repository files, three-line field and locked links. |
 
 - Solo, no teams. The displayed interval is 21 Dec, 12 AM to **Sun 27 Dec, 11:59 PM IST**. The capture date indicates 2026. S1 also says “5 days”, which conflicts with the interval. Use the explicit deadline for planning and check the portal for updates.
 - Any stack and AI tools are allowed. Examples include Cursor, Claude Code, Copilot and v0. Understand every line shipped.
 - Submit a working live link and a **public GitHub repository created after the brief unlocks**. The sidebar's “Test submitted” does not establish that the Round 2 project was submitted.
 - Each requirement scores independently. Mandatory items count only when working on the live link.
 - The live project contributes **50%** and a **20-minute AI walkthrough** of the code contributes **50%**. Ranking is within level.
+
+## Submission checklist · portal
+
+The submission form says the links lock on submission. The AI interview starts from the three-line description (600-character field limit). The portal requires:
+
+- A public repository created after the brief unlocked. No secrets in the repository or its history.
+- A live link working in an incognito window.
+- [README.md](../README.md) with setup, `.env.example`, test logins, feature status and an AI usage log.
+- [ARCHITECTURE.md](../ARCHITECTURE.md) with diagram, data model and trade-offs.
+- Exact required endpoints and tool names.
+
+The author must confirm the repository is public, both documents are present, and they built the solution themselves and understand every line.
 
 ## Expected architecture and automated tests · S1–S2
 

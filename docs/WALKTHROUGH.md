@@ -2,6 +2,10 @@
 
 The walkthrough counts for 50% of the final assessment. The three questions come from S3. Use the code paths below and the [local acceptance record](../PROGRESS.md#phase-14-local-verification). Rehearse on disposable boards so you can restore and undo freely.
 
+Use the [Railway verification](../PROGRESS.md#railway-verification) for the hosted demo. Show a second editor undoing an AI result and compare the restored board in both windows.
+
+Start with the [root diagram](../ARCHITECTURE.md#system-diagram). Trace a sticky edit from the browser to durable storage and back to another browser. Review the [AI usage log](../README.md#ai-usage-log) and explain why validation and permissions matter for each generated edit.
+
 ## Current code to explain
 
 Start with the root `package.json`. The development script builds shared packages before launching the app and package watchers. Each Node service separates its Fastify factory in `src/app.ts` from socket binding in `src/main.ts`. This allows [health tests](../tests/services.test.ts) to exercise the routes without opening ports. After showing process health, verify a shared edit and a completed job to demonstrate that sync and inference also work.

@@ -1,44 +1,86 @@
 # Mirro
 
-Mirro is a realtime collaborative whiteboard for the India AI Open Round 2 Full Stack Developer challenge at the Scale level. Teams can sketch systems, group ideas and turn a discussion into action items on a shared canvas.
+[**Open the live whiteboard**](https://mirro-production-7b29cc7e.up.railway.app/) · [Architecture and data model](ARCHITECTURE.md) · [Test logins](#test-logins) · [Feature status](#feature-status) · [AI usage log](#ai-usage-log)
 
-**Status · Mandatory features verified locally.** The clean checkout passed 103 unit tests and 12 integration suites. The [local QA record](PROGRESS.md#phase-14-local-verification) also covers backup restoration and the three real Groq actions. The slowest local 2,000-object opening in this round took 471 ms. Repeat it with `pnpm test:performance`. Hosted verification is pending.
+Mirro is a shared whiteboard for team retrospectives, brainstorming and system design. Try editing a sticky note in two windows, take one window offline, and reconnect to see the edits merge. You can also turn a prompt into an editable diagram and let a teammate undo it.
 
-## Railway package
+## Test logins
 
-Run `pnpm test:railway` with Docker Compose and Chrome for the [local image check](docs/DEPLOYMENT.md#railway-package). The app container serves the frontend, API, sync and worker. A private PostgreSQL service holds board data and the job queue. See the [deployment guide](docs/DEPLOYMENT.md#railway-package) before hosting.
+**Full app.** Open the [live app](https://mirro-production-7b29cc7e.up.railway.app/) in a private browser window.
+
+1. Choose **Create account**. Enter a display name, an unused email address and a unique password (15–128 characters). For a test email, replace `<id>` in `reviewer-<id>@example.com` with a random string.
+2. Select **New workspace**, enter a name and click **Create workspace**. Click **New board**, enter a title and choose **Create board**.
+3. Click **Sticky note** and type a few words. Wait for **Live** before signing out. Sign back in with the same email and password and reopen the board to check that the note was saved.
+
+Use regular accounts to test workspaces, invitations, discussions, versions and AI. For the automated board tests, get fresh logins with the command below.
+
+**Two-person test.** As the owner, open **Share**, choose **editor** and click **Create link**. Copy the single-use invitation to a separate browser profile. Register a second account and accept the invitation. Edit the same note in both windows. Change the editor to **viewer** and confirm that updates continue while editing is disabled.
+
+**Automated evaluation.** The live app has `EVAL_ENABLED=true`. This command creates an isolated board and four one-hour logins.
+
+```sh
+curl -fsS -X POST https://mirro-production-7b29cc7e.up.railway.app/api/eval/session
+```
+
+Replace `<board_id>` in `https://mirro-production-7b29cc7e.up.railway.app/#eval/<board_id>` with the returned `board_id`. Paste the desired role token into **Board token** and click **Join board**. Repeat in a separate tab using another role. Treat the response as private. Only the board ID goes in the link.
+
+| Test login | What to try |
+| --- | --- |
+| `owner_token` | Create a sticky and watch it appear in every tab. |
+| `editor_token` | Move the sticky and change its text. |
+| `commenter_token` | Read shapes without edit access. For threaded comments, invite a regular account with the commenter role. |
+| `viewer_token` | Follow the changes with read-only access. |
+
+Use `Authorization: Bearer <token>` for board calls. The [API contract](docs/API.md) covers permissions and responses. The six object types are `sticky`, `rect`, `ellipse`, `text`, `connector`, `frame`.
+
+```text
+POST /api/eval/session
+GET /api/boards/{board_id}/objects
+POST /api/boards/{board_id}/objects
+PATCH /api/boards/{board_id}/objects/{id}
+```
+
+## Feature status
+
+The [local checks](PROGRESS.md#phase-14-local-verification) cover M1–M6. The [Railway verification](PROGRESS.md#railway-verification) records the hosted checks separately.
+
+| Requirement | What works | Evidence and limits |
+| --- | --- | --- |
+| M1 · Access | Accounts, workspaces, boards, invites and four server-enforced roles | Live signup, invitation, permission changes and sign-in after logout passed. |
+| M2 · Canvas | Pan, zoom, stickies, shapes, text, connectors, frames, select, move, resize, personal undo and redo | Creation and updates passed live for all six types. A small text box also resized live. [Canvas tests](tests/canvas.integration.ts) exercise gestures locally. |
+| M3 · Collaboration | Yjs synchronization, named cursors, offline edits and reconnect | Six browsers and a separate run with 11 writers converged live. Existing objects support offline editing. Creation needs a connection. |
+| M4 · History | Snapshots, incremental updates, named versions and owner restore | Local restore tests passed. The 2,000-object load passed locally. The hosted benchmark is pending. |
+| M5 · Discussion | Object threads, replies, mentions and inbox notifications | [Browser tests](tests/discussion.integration.ts) passed locally. Hosted verification is pending. |
+| M6 · AI | Sticky grouping, editable diagrams and board summaries with action items | All three completed on Railway with Groq. A second editor undid each result. |
+Viewport filtering and panning have a [local benchmark](tests/performance.integration.ts). Exports, templates, voice input, AI critique and multi-server sync are deferred. See [the checklist](TASKS.md) for remaining work.
 
 ## Run locally
 
-Use Node.js 22.18.0 and pnpm 10.33.4 to match CI. From the repository root run
+Use Node.js 22.18.0 and pnpm 10.33.4 with Docker Compose. Run these commands from the repository root. See [`.env.example`](.env.example) for all configuration options and [database setup](#optional-local-storage) for an existing installation.
 
 ```sh
 pnpm install --frozen-lockfile
-pnpm dev
+cp -n .env.example .env
+# Edit .env now. Set POSTGRES_PASSWORD and leave DATABASE_URL empty for local Compose.
+pnpm infra:up
+pnpm db:migrate
+pnpm dev:auth
 ```
 
-Open [the preview](http://localhost:5173). In a second terminal run `pnpm smoke` to verify the web entry page and all three health responses. Stop the watchers with Ctrl+C. No credentials or database are needed for this preview.
+Open [the local app](http://localhost:5173) and follow [Test logins](#test-logins). For local judge sessions, start with `EVAL_ENABLED=true pnpm dev:auth` and use `http://localhost:5173` instead of the public origin. To test model calls locally, follow [AI facilitator](#ai-facilitator). A key is only needed for the AI actions.
 
-| Workspace | Local endpoint | Current responsibility |
+### Preview without a database
+
+`pnpm dev` starts a static preview and service health endpoints. Run `pnpm smoke` in a second terminal. Stop the preview with Ctrl+C before starting account mode.
+
+| Component | Local endpoint | Current responsibility |
 | --- | --- | --- |
 | apps/web | http://localhost:5173 | Preview, account screens or shared demo |
 | apps/api | http://127.0.0.1:4100/health | Sessions, workspaces, invitations and board REST forwarding |
 | apps/sync | http://127.0.0.1:4101/health | Session checks and Yjs board writers |
 | apps/worker | http://127.0.0.1:4102/health | Worker process health |
 
-To change server ports, copy `.env.example` to `.env` and edit the relevant port values. Restart development processes after changing them. The config package validates each service's own port. Shared response types live in `packages/shared`, React components in `packages/ui` and typed storage operations in `packages/database`.
-
-### Try authentication
-
-Stop the preview. Follow the [local storage instructions](#optional-local-storage) to set a single-quoted PostgreSQL password in the ignored root `.env`. Leave `DATABASE_URL` empty for Compose. Install dependencies, then run
-
-```sh
-pnpm infra:up
-pnpm db:migrate
-pnpm dev:auth
-```
-
-Open [Mirro](http://localhost:5173) and choose **Create account**. Use a display name, email and a 15–128 character passphrase. Registration opens a private board without seeding. Add a sticky, wait for **Live**, sign out, then sign back in to reopen it. The default WebSocket origin is `http://localhost:5173`. Set `PUBLIC_ORIGIN` to match the address you open.
+### Account sessions
 
 Sessions last one hour. Refreshing restores a valid session and reopens the selected board. Edits to existing objects can survive a same-tab offline reload. **Sign out** revokes that session. Separate logins stay active. Run `pnpm test:auth` with Docker Compose and Chrome for an isolated [authentication test](docs/TESTING.md#authentication).
 
@@ -53,7 +95,7 @@ Run `pnpm test:workspaces` for the [four-account check](docs/TESTING.md#workspac
 
 ### Try the shared board
 
-Complete [local storage setup](#optional-local-storage) below, including migrations and seeding. Stop any existing preview and run `pnpm dev:board`. This enables `MIRRO_DEMO=true` for one seeded board. Keep it on your machine. Anyone with access to the demo can select the owner role.
+Complete [local storage setup](#optional-local-storage), including migrations and seeding. Stop any existing preview and run `pnpm dev:board`. This enables `MIRRO_DEMO=true` for one seeded board. Keep it on your machine. Anyone with access to the demo can select the owner role.
 
 1. Open the [owner](http://localhost:5173/) and [editor](http://localhost:5173/?role=editor) in separate browser windows. Use the [viewer](http://localhost:5173/?role=viewer) to check read-only access.
 2. Click **Sticky note** as owner. Drag its top edge or focus the handle and use arrow keys. Type in the same note as editor.
@@ -66,10 +108,6 @@ Run `pnpm test:board` with Docker Compose and Google Chrome installed for the [i
 ### Draw on the board
 
 Choose a drawing tool and click or drag on the canvas. Click the two shapes you want to connect. Drag a frame around objects, then drag its top grip to move the contents. Hold Space to pan. Use Ctrl/Cmd+Z to undo and Ctrl/Cmd+Shift+Z to redo while the board has focus. See the [keyboard shortcuts](docs/UI_UX.md).
-
-### Local evaluation and collaboration
-
-Run `EVAL_ENABLED=true pnpm dev:auth` after local account setup. Leave the flag unset during normal development. Create a test board with `POST /api/eval/session`. Keep the result private. Open `/#eval/<board_id>` and paste one role token into **Board token**. For a second participant use a separate tab with another token. The full [evaluation contract](docs/API.md#local-evaluation-and-presence) and [browser checks](docs/TESTING.md#local-collaboration) explain the roles and timings.
 
 ### Checks
 
@@ -85,7 +123,7 @@ Choose **Versions** on an account board to inspect saved objects. Owners and edi
 
 ### Comments and mentions
 
-Apply migration 0006 with `pnpm db:migrate` to your local database, then run `pnpm dev:auth`. Open an account board in two independent browser profiles. Invite the second user as a commenter. Choose **Comments → New thread**, click an object and post a comment. Open its numbered pin to reply. A commenter can discuss the object while its drawing controls remain read-only.
+Apply all migrations with `pnpm db:migrate` to your local database, then run `pnpm dev:auth`. Open an account board in two independent browser profiles. Invite the second user as a commenter. Choose **Comments → New thread**, click an object and post a comment. Open its numbered pin to reply. A commenter can discuss the object while its drawing controls remain read-only.
 
 Type `@` and select a board member from the list. The selected chip identifies the notification recipient. Choose **Notifications** on the board or workspace dashboard to open the referenced comment. Threads and inbox entries refresh about every five seconds while connected. To try recovery, restore a version from before the object existed. Find the conversation under **Object removed**. Restoring the same object ID brings the pin back.
 
@@ -127,25 +165,40 @@ PostgreSQL listens on loopback port 55432 by default. The database and username 
 
 Seeding accepts `localhost`, `127.0.0.1` and `[::1]` by default. For an intentional remote development seed, verify the target in `DATABASE_URL` and run `NODE_ENV=development pnpm db:seed --allow-remote`. Seeding rejects host overrides in URL query parameters and always refuses `NODE_ENV=production`. Check local tunnels separately because a loopback address can forward to another machine.
 
-## What the project will demonstrate
+## AI usage log
 
-- An infinite canvas with editable objects, connectors, frames and per-user undo.
-- Role-based workspaces, shared boards, live cursors, offline editing and restorable history.
-- Object discussions with mentions and notifications.
-- A Groq facilitator that groups stickies, draws editable diagrams and summarizes the board with action items. Editors can undo each result together.
+### Development assistance
 
-The proposed implementation uses a React canvas, a Node.js API, a Yjs sync service and an asynchronous AI worker. PostgreSQL stores board state, queues AI work and signals consumers after commit.
+OpenAI Codex helped implement and debug the app, write tests, deploy the release and prepare these guides. This log summarizes the requests and the checks used to review the results.
+
+| Request | How Codex helped | Verification |
+| --- | --- | --- |
+| Investigate the board flickering during typing | Traced header controls disappearing on save and kept them mounted during short saves. | [Chrome regression](tests/workspace-browser.ts) checks focus, mounted buttons and saved text after reload. |
+| Let small API objects sync without changing drawing defaults | Separated the input size constraint from the drawing minimum and added a compact text layout. | [Evaluation test](tests/evaluation.integration.ts) checks creation, live resize, invalid dimensions and role restrictions. |
+| Deploy and exercise the release | Prepared the Railway configuration, ran browser checks with synthetic accounts and reviewed the submission checklist. | [Hosted evidence](PROGRESS.md#railway-verification) records results and remaining checks. |
+
+### AI inside the product
+
+The [worker](apps/worker/src/groq.ts) sends selected note text, a diagram prompt or board text to Groq according to the requested action. The default model is `openai/gpt-oss-20b`. An owner or editor starts each job from **AI facilitator**. Use synthetic examples when testing on a shared screen.
+
+| Tool | Example input | What to verify |
+| --- | --- | --- |
+| **Group stickies** (`cluster`) | Select notes about slow builds and missing documentation. | Each selected note appears once in a labelled group. Unselected notes stay put. |
+| **Draw diagram** (`diagram`) | “Draw the architecture of a URL shortener” | Move a generated component. Its connectors follow it and the labels remain editable. |
+| **Summarize board** (`summary`) | “Decision: use PostgreSQL. Next step: Add integration tests.” | Check the decision and action items against the original notes. |
+
+One live-model diagram failed validation in local testing. The [worker](apps/worker/src/jobs.ts) now retries an invalid diagram once. The [AI regression test](tests/ai.integration.ts) simulates a connector with a missing endpoint and verifies that two invalid results leave the board untouched. Another editor can undo a completed result unless a later edit conflicts. See [AI inputs, validation and retries](docs/AI.md).
+
+## Railway package
+
+Run `pnpm test:railway` with Docker Compose and Chrome for the [local image check](docs/DEPLOYMENT.md#railway-package). The app container serves the frontend, API, sync and worker. A private PostgreSQL service holds board data and the job queue. See the [deployment guide](docs/DEPLOYMENT.md#railway-package) for the production configuration.
 
 ## Documentation
 
 | Topic | Guides |
 | --- | --- |
 | Scope and schedule | [Competition brief](docs/REQUIREMENTS.md) · [Roadmap](ROADMAP.md) · [Tasks](TASKS.md) · [Progress](PROGRESS.md) |
-| System design | [Architecture](docs/ARCHITECTURE.md) · [Technology choices](docs/TECH_STACK.md) · [Database](docs/DATABASE.md) |
+| System design | [Architecture](ARCHITECTURE.md) · [Technology choices](docs/TECH_STACK.md) · [Database](docs/DATABASE.md) |
 | Collaboration | [API contracts](docs/API.md) · [CRDT and undo](docs/CRDT.md) · [AI jobs](docs/AI.md) |
 | Product and quality | [Interaction design](docs/UI_UX.md) · [Testing](docs/TESTING.md) · [Deployment](docs/DEPLOYMENT.md) |
 | Development and review | [Working conventions](AGENTS.md) · [Walkthrough preparation](docs/WALKTHROUGH.md) |
-
-## Acceptance targets
-
-Demonstrate simultaneous editing in six browsers and support 10+ concurrent editors. Load 2,000 objects in under 2 seconds, measure smooth panning and show that offline edits merge. Verify the mandatory features on the deployed link. Results will be recorded in [progress](PROGRESS.md).
