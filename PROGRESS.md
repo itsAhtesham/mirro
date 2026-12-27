@@ -1,6 +1,6 @@
 # Project status
 
-**23 December 2026 · Phase 5 verified locally.** Workspaces, boards, invitations, session restoration and live roles are available in account mode. The canvas engine is next. Hosted CI, deployment and live evaluation remain pending.
+**27 December 2026 · Phase 6 verified locally.** Shared sticky boards now support navigation, selection, movement and resizing. Phase 7 covers drawing tools. Hosted CI, deployment and live evaluation remain pending.
 
 ## Documentation review
 
@@ -107,8 +107,18 @@ Reviewed changes following `fb34cba`. A clean staged export on Node 22.18.0 pass
 - **Sessions.** Refresh reopened the active board. Expired and revoked sessions returned to sign-in. A mismatched restore origin returned 403.
 - **Scope.** Only the workspace creator adds boards. Single-use invitations expire after seven days. Revocation covers pending invitations. Accepted members can change roles through an owner. Commenters have read access until discussions are implemented. Draft recovery remains limited to an open tab. Hosted checks remain pending.
 
+## Phase 6 review and verification · 27 December 2026
+
+Local changes after `fa1d2ec` on Node 20.19.0. `pnpm check` passed formatting, lint, dependency boundaries, builds, strict types and 79 tests. All five integration suites passed locally across runs with temporary Docker storage and Chrome. In the final `pnpm exec tsx --test --test-concurrency=2 tests/*.integration.ts` run, storage, authentication, workspaces and [canvas](tests/canvas.integration.ts) passed. The board suite timed out starting the web process. It passed in isolation with `pnpm exec tsx --test tests/board.integration.ts`.
+
+- **Geometry.** A 60-pixel drag at 200% produced 30 board units. A viewer received the resized note. Reopening at 100% matched the stored position and dimensions. Moving and resizing again at 80% preserved the opposite corner. Two notes at identical coordinates remained reachable by cycling the stack. A group nudge appeared after reloading the independent viewer.
+- **Access.** Viewer navigation, pointer dragging and arrow keys left stored geometry intact. Selection stayed local. Chrome exercised wheel and touch zoom, hand and Space panning, Fit, text focus, Escape and selection by rectangle and pointer cancellation during a group drag. Existing browser tests covered offline convergence, sync restart and role changes.
+- **Review.** Medium severity. Scrolling the wheel while dragging could change the scale used to display a pending move. Wheel zoom now pauses until pointer release. The regression drags at 200%, scrolls and cancels, then compares width. Low severity. Fit can put distant notes below 10% zoom. A fixed 10% lower bound made the first zoom step jump. The lower bound now accounts for the current scale. The geometry test checks the first step from a board spanning both coordinate limits.
+- **Test environment.** The sandbox blocked the runner socket. Ran the integration suites with local Docker access. One extra simultaneous storage fixture exhausted Docker network pools. Retrying after teardown succeeded. Initial browser assertions assumed exact fractional CSS pixels and identical footer heights for both roles. The test now allows 0.01 pixel in pan distances, centres against each viewport and compares stored geometry exactly.
+- **Scope.** The existing DOM text editor preserves native selection and Yjs anchors. Camera and selection use React state. Group movement issues one update per affected sticky. Personal undo belongs to Phase 7 and the 2,000-object benchmark belongs to Phase 12. Deployment and live checks remain open.
+
 ## Next session
 
-Start [Phase 6](TASKS.md#phase-6-canvas-engine) with the board viewport, coordinate transforms, selection and resize handles.
+Start [Phase 7](TASKS.md#phase-7-drawing-tools) with standalone text and shape creation. Check gesture grouping when implementing undo.
 
 For future entries, include date, commit, environment, completed task, command or scenario, observed outcome, remaining issue and next step. Keep local and deployed evidence separate.

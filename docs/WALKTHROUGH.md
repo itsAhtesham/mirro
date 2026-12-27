@@ -22,6 +22,8 @@ For Phase 4.1, show how [the board client](../apps/web/src/board/client.ts) hand
 
 For Phase 5, show a board invitation and the [transaction that consumes it](../packages/database/src/sharing.ts). Open a second board in that workspace and show that only the first appears for the guest. Change editor to viewer with both accounts connected. The [writer](../apps/sync/src/writer.ts) commits the role change before sending the viewer a new state. The [four-account test](../tests/workspaces.integration.ts) checks both transports and recovers an offline draft without publishing it.
 
+For Phase 6, open the same board in two tabs. Zoom one tab to 200% and drag 60 pixels. The [canvas](../apps/web/src/board/canvas.tsx) divides that distance by the starting scale. The [geometry functions](../apps/web/src/board/geometry.ts) produce a 30-unit movement. During a resize the opposite corner stays fixed because the centre shifts by half the actual size change. Escape discards the preview. On release each changed note sends one patch through the existing Yjs writer. Group moves send one update per note, so other tabs can see individual updates arrive. Pan, selection and cycling overlapping notes stay in the tab.
+
 ## Suggested rehearsal
 
 | Minutes | Demonstration |

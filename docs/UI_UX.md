@@ -15,6 +15,8 @@ The screenshots show the contest portal. They specify capabilities and leave the
 
 ## Canvas behaviour · M2–M4
 
+Phase 6 uses the hand tool, Space-drag, middle-button drag or touch to pan. Use the wheel or pinch to zoom and Fit to return to the notes. Drag on empty space for a selection box. Shift-click a grip to toggle membership. Drag a selected grip to move the group. Select one note to expose its four resize handles. Press Escape to cancel a gesture. Focus a grip or handle to use the arrow keys. The sticky text area edits directly and keeps native typing shortcuts. A stack count cycles through notes that share a centre.
+
 Use a neutral dotted background, high-contrast text and a single accent for active tools. Pair collaborator colours with names. Keep controls screen-sized as the canvas zooms. Show focus outlines and accessible names for icon buttons.
 
 - Drag empty space with the hand tool or hold Space to pan. Zoom around the pointer. Support touch pan and pinch. Fit content provides a way back to distant objects.

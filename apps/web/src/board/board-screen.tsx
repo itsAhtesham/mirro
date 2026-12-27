@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react'
 import type { AccountSession, DemoRole } from '@mirro/shared'
 import { MirroMark } from '@mirro/ui'
 import { BoardClient, type View } from './client.js'
-import { Sticky } from './sticky.js'
+import { Canvas } from './canvas.js'
+import { initialCamera, placement } from './geometry.js'
 import { Share } from '../workspaces/share.js'
 import { workspaceApi } from '../workspaces/api.js'
 import './style.css'
@@ -29,6 +30,7 @@ export function BoardScreen(props: Props) {
     role: null,
     draft: [],
   })
+  const [viewport, setViewport] = useState(initialCamera)
   const [client] = useState(() => new BoardClient(identity, setView))
   const [share, setShare] = useState(false)
   const [api] = useState(() =>
@@ -78,7 +80,7 @@ export function BoardScreen(props: Props) {
 
   async function add() {
     setAdding(true)
-    const outcome = await client.add()
+    const outcome = await client.add(placement(viewport, view.notes))
     if (outcome) setCreation(outcome)
     setAdding(false)
   }
@@ -90,7 +92,7 @@ export function BoardScreen(props: Props) {
     if (!view.editable) return demo ? 'Local demo' : ''
     if (creation === 'retry') return 'Creation unconfirmed. Retry safely using the same request.'
     if (creation === 'denied') return 'The server declined this note.'
-    return 'Drag a note by its top edge'
+    return 'Drag the top edge to move · Shift-click to select more · Hold Space to pan'
   }
 
   const canAdd = view.status === 'Live' && view.editable && !adding && !signingOut
@@ -127,7 +129,13 @@ export function BoardScreen(props: Props) {
           </button>
         )}
       </div>
-      <div className="workspace" aria-label="Whiteboard">
+      <Canvas
+        client={client}
+        notes={view.notes}
+        editable={view.editable && !signingOut}
+        view={viewport}
+        setView={setViewport}
+      >
         {view.notes.length === 0 && (
           <div className="empty-board">
             <h2>{view.status === 'Connecting' ? 'Joining board…' : 'A blank canvas'}</h2>
@@ -138,18 +146,7 @@ export function BoardScreen(props: Props) {
             </p>
           </div>
         )}
-        {view.notes.map((note) => (
-          <Sticky
-            key={note.id}
-            note={note}
-            editable={view.editable && !signingOut}
-            watchSelection={(capture) => {
-              client.beforeRemoteEdit = capture
-            }}
-            change={(patch) => client.edit(note.id, patch)}
-          />
-        ))}
-      </div>
+      </Canvas>
       <div className="board-footer">
         {view.status === 'Expired' && (
           <span role="alert">

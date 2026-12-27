@@ -22,6 +22,10 @@ Run `pnpm test:board` with Docker Compose and Google Chrome installed. The [brow
 
 The [Phase 3.1 scenarios](../tests/board-hardening.ts) also check cursor position and backward selection, merged text at 4,097 units with either browser offline, pending edits across restart and a temporary PostgreSQL append failure. Playwright drops a successful create response and compares the original request and retry. REST checks cover malformed text, multilingual replay and mixed-case UUID retries after restart.
 
+## Canvas engine
+
+After `pnpm build`, run `pnpm exec tsx --test tests/canvas.integration.ts` with Docker Compose and Chrome. The [canvas suite](../tests/canvas.integration.ts) compares editor and viewer contexts with the stored object list. Check zoom at the pointer, cancellation, resize from opposite corners, reopening, selection and navigating as a viewer. The [geometry tests](../tests/geometry.test.ts) cover camera and schema boundaries.
+
 ## Authentication
 
 Run `pnpm test:auth` with Docker Compose and Chrome. The [account suite](../tests/auth.integration.ts) starts the real services in account mode. Race registrations with the same normalized email, reject invalid credentials and passwordless fixtures, verify a stored hash and session digest, and deny access to another account's board.

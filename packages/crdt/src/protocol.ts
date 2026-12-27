@@ -4,9 +4,11 @@ import { z } from 'zod'
 export const textLimit = 4096
 export const maxFrameBytes = 70000
 const maxEncodedUpdate = 65536
-const coordinateLimit = 100000
+export const coordinateLimit = 100000
 const coordinate = z.number().min(-coordinateLimit).max(coordinateLimit)
-const dimension = z.number().min(80).max(2000)
+export const minDimension = 80
+export const maxDimension = 2000
+const dimension = z.number().min(minDimension).max(maxDimension)
 
 // In Unicode mode a surrogate pair is one code point. Only unpaired halves match.
 const validText = z.string().refine((value) => !/\p{Surrogate}/u.test(value), 'Invalid Unicode')

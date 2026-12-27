@@ -123,12 +123,12 @@ Check a task only after verifying it. Finish a phase when its acceptance criteri
 
 **Depends on** [Phase 3](#phase-3-crdt-foundation), [Phase 5](#phase-5-workspaces).
 
-- [ ] Render a board viewport with infinite pan and pointer-centred zoom.
-- [ ] Map screen and board coordinates consistently for input, selection and rendering.
-- [ ] Keep independently created notes discoverable when two people add them at the same position.
-- [ ] Implement single selection, multi-selection and resize handles.
-- [ ] Route drag and resize gestures through shared board operations. Keep viewport and selection local.
-- [ ] Handle keyboard focus, gesture cancellation and read-only interaction.
+- [x] Render a board viewport with infinite pan and pointer-centred zoom.
+- [x] Map screen and board coordinates consistently for input, selection and rendering.
+- [x] Keep independently created notes discoverable when two people add them at the same position.
+- [x] Implement single selection, multi-selection and resize handles.
+- [x] Route drag and resize gestures through shared board operations. Keep viewport and selection local.
+- [x] Handle keyboard focus, gesture cancellation and read-only interaction.
 
 **Acceptance criteria** — At multiple zoom levels, select, move and resize a sticky, then reopen the board and compare geometry. A viewer can navigate without mutating the document. See [interaction design](docs/UI_UX.md).
 

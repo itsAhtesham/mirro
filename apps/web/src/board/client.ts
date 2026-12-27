@@ -199,9 +199,9 @@ export class BoardClient {
     this.publish()
   }
 
-  async add() {
+  async add(position: { x: number; y: number }) {
     if (!this.connected || !this.editable) return
-    this.creation ??= createRequest(this.notes.length)
+    this.creation ??= createRequest(position)
     const outcome = await submitCreation(this.board, this.token, this.creation)
     if (outcome !== 'retry') this.creation = undefined
     if (outcome === 'unauthorized') {

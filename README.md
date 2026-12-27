@@ -2,7 +2,7 @@
 
 Mirro is a realtime collaborative whiteboard for the India AI Open Round 2 Full Stack Developer challenge at the Scale level. Teams will be able to sketch systems, group ideas and turn a discussion into action items on a shared canvas.
 
-**Status · Phase 5 verified locally.** Create workspaces, share sticky boards and change roles while people are connected. PostgreSQL stores sessions, membership and accepted Yjs updates. The full canvas, evaluation hooks and AI features are still planned.
+**Status · Phase 6 verified locally.** Share a board, pan and zoom independently, select multiple sticky notes and move them together. Resize individual notes with the corner handles. Drawing tools, evaluation hooks and AI features are planned.
 
 ## Run locally
 

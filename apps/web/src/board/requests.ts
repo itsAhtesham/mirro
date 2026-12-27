@@ -6,13 +6,13 @@ export function isTemporary(status: number) {
 
 // Keep the entire command until the server reports a definite outcome. The board
 // may already contain this note when a lost response prompts a retry.
-export function createRequest(count: number) {
+export function createRequest(position: { x: number; y: number }) {
   return {
     id: crypto.randomUUID(),
     body: JSON.stringify({
       type: 'sticky',
-      x: [0, 260, -260][count % 3],
-      y: Math.floor(count / 3) * 42,
+      x: position.x,
+      y: position.y,
       w: 232,
       h: 204,
       text: '',

@@ -1,15 +1,35 @@
 import { useLayoutEffect, useRef, useState } from 'react'
+import { corners } from './geometry.js'
 import type { BoardClient } from './client.js'
 import { textLimit, type Board, type Note, type Patch } from '@mirro/crdt'
 
 interface Props {
   note: Note
+  patch: Patch | undefined
+  scale: number
+  selected: boolean
+  single: boolean
+  stackSize: number
+  cycle: () => void
+  focus: () => void
   editable: boolean
   watchSelection: (capture: BoardClient['beforeRemoteEdit']) => void
   change: (changes: Patch) => string | undefined
 }
 
-export function Sticky({ note, editable, change, watchSelection }: Props) {
+export function Sticky({
+  note,
+  patch,
+  scale,
+  selected,
+  single,
+  stackSize,
+  cycle,
+  focus,
+  editable,
+  change,
+  watchSelection,
+}: Props) {
   const [inputError, setInputError] = useState<string>()
   const editor = useRef<HTMLTextAreaElement>(null)
   const selection = useRef<ReturnType<Board['anchorSelection']> | null>(null)
@@ -30,62 +50,22 @@ export function Sticky({ note, editable, change, watchSelection }: Props) {
     if (range) input.setSelectionRange(range.start, range.end, direction.current)
   }, [note])
 
-  const drag = useRef<{ x: number; y: number } | null>(null)
-  const [preview, setPreview] = useState<{ x: number; y: number } | null>(null)
-  const { x, y } = preview ?? note
+  const { x, y, w, h } = { ...note, ...patch }
   return (
     <article
       data-note={note.id}
       data-x={x}
       data-y={y}
+      data-selected={selected}
       className="sticky"
-      style={{
-        width: note.w,
-        height: note.h,
-        left: `calc(50% + ${x}px)`,
-        top: `calc(50% + ${y}px)`,
-      }}
+      style={{ width: w, height: h, left: x, top: y }}
     >
       <button
         className="grip"
-        aria-label="Move note"
-        title="Drag to move or use arrow keys"
-        disabled={!editable}
-        onPointerDown={(event) => {
-          if (event.button !== 0) return
-          drag.current = { x: event.clientX - note.x, y: event.clientY - note.y }
-          event.currentTarget.setPointerCapture(event.pointerId)
-        }}
-        onPointerMove={(event) => {
-          if (drag.current)
-            setPreview({
-              x: Math.round(event.clientX - drag.current.x),
-              y: Math.round(event.clientY - drag.current.y),
-            })
-        }}
-        onPointerUp={() => {
-          if (preview && editable) change(preview)
-          drag.current = null
-          setPreview(null)
-        }}
-        onPointerCancel={() => {
-          drag.current = null
-          setPreview(null)
-        }}
-        onKeyDown={(event) => {
-          const step = event.shiftKey ? 30 : 5
-          const moves: Record<string, Patch> = {
-            ArrowUp: { y: y - step },
-            ArrowDown: { y: y + step },
-            ArrowLeft: { x: x - step },
-            ArrowRight: { x: x + step },
-          }
-          const move = moves[event.key]
-          if (move) {
-            event.preventDefault()
-            change(move)
-          }
-        }}
+        aria-label={editable ? 'Move note' : 'Select note'}
+        title="Shift-click to select more notes"
+        aria-pressed={selected}
+        onFocus={focus}
       >
         <span aria-hidden="true" />
       </button>
@@ -94,7 +74,10 @@ export function Sticky({ note, editable, change, watchSelection }: Props) {
         placeholder="Write an idea…"
         ref={editor}
         maxLength={textLimit}
-        onFocus={() => watchSelection(remember)}
+        onFocus={() => {
+          focus()
+          watchSelection(remember)
+        }}
         onBlur={() => watchSelection(null)}
         readOnly={!editable}
         value={note.text}
@@ -104,6 +87,29 @@ export function Sticky({ note, editable, change, watchSelection }: Props) {
       {!inputError && editable && note.text.length > textLimit && (
         <small>Merged text exceeds {textLimit}. Shorten it to keep typing.</small>
       )}
+      {stackSize > 1 && (
+        <button
+          className="cycle"
+          aria-label={`Next overlapping note of ${stackSize}`}
+          style={{ transform: `translate(-50%,-100%) scale(${1 / scale})` }}
+          onClick={cycle}
+        >
+          {stackSize} stacked ↻
+        </button>
+      )}
+      {selected &&
+        single &&
+        editable &&
+        corners.map((corner) => (
+          <button
+            key={corner}
+            className="handle"
+            data-corner={corner}
+            aria-label={`Resize ${corner}`}
+            style={{ transform: `translate(-50%,-50%) scale(${1 / scale})` }}
+            title="Drag to resize or use arrow keys"
+          />
+        ))}
     </article>
   )
 }
