@@ -27,7 +27,7 @@ export async function withServers(
     restart: () => Promise<void>,
     stopSync: () => Promise<void>,
   ) => Promise<void>,
-  mode: 'demo' | 'accounts' | 'evaluation' = 'demo',
+  mode: 'demo' | 'accounts' | 'evaluation' | 'performance' = 'demo',
   proxy = false,
   publicOrigin?: string,
 ) {
@@ -70,6 +70,7 @@ export async function withServers(
       'apps/web',
       [
         'node_modules/vite/bin/vite.js',
+        ...(mode === 'performance' ? ['preview'] : []),
         '--host',
         '127.0.0.1',
         '--port',

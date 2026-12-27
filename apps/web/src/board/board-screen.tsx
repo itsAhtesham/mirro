@@ -242,6 +242,17 @@ export function BoardScreen(props: Props) {
         )}
       </div>
       <Canvas
+        ai={
+          discussion && api && view.role && !demo
+            ? {
+                api,
+                board: boardId,
+                role: view.role,
+                userId: 'user' in identity ? identity.user.id : undefined,
+                ready: view.status === 'Live' && !adding && !signingOut,
+              }
+            : undefined
+        }
         client={client}
         canDraw={canAdd && creation !== 'retry'}
         create={add}

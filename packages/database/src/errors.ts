@@ -1,4 +1,8 @@
 const messages = {
+  AI_UNAVAILABLE: 'Job unavailable',
+  AI_CONFLICT: 'Later edits need review',
+  AI_LIMIT: 'Too many active jobs',
+  AI_CANCELLED: 'Job cancelled',
   DISCUSSION_UNAVAILABLE: 'Discussion unavailable',
   MENTION_UNAVAILABLE: 'Mention unavailable',
   VERSION_UNAVAILABLE: 'Version unavailable',

@@ -6,6 +6,10 @@ Verification is local only. Publication is paused at the owner’s request. No h
 
 Apply `pnpm db:migrate` to the chosen local database before starting the updated sync service. Migration 0005 copies the operation receipts of existing boards before the first compaction. Run `pnpm test:history` against its isolated disposable database. Serve the application at the origin root, including `/offline.js` with a JavaScript content type. Chrome permits service workers on localhost and secure origins. The shell uses Cache Storage and the board uses IndexedDB. Clearing site data removes unsent edits. Keep one sync process per board.
 
+## Phase 11 local worker
+
+Apply migration 0007 before starting accounts. Use the configured local Redis port or supply a private `REDIS_URL`. Start the API, sync, worker and web processes together with `pnpm dev:auth`. Use `AI_PROVIDER=groq`, `AI_MODEL=openai/gpt-oss-20b` and a server-only `AI_API_KEY`. Keep the Groq key outside the web bundle and logs. A missing credential produces a failed job. A disconnected queue leaves jobs in PostgreSQL for dispatch. Check a completed [test job](TESTING.md#ai-facilitator) as well as process health when diagnosing an installation.
+
 ## Topology
 
 Serve the built web app over HTTPS. Route `/api/` to the API and `/sync/` to a persistent WebSocket service through the same TLS proxy. Run the AI worker separately. Keep PostgreSQL and Redis private with persistent storage. Verify the hosting plan supports long-lived sockets and workers during judging.

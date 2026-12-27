@@ -1,0 +1,130 @@
+.facilitator {
+  position: absolute;
+  bottom: 14px;
+  left: 14px;
+  z-index: 5;
+  color: #282344;
+  max-width: calc(100% - 28px);
+  font-size: 14px;
+}
+.ai-toggle {
+  background: #392982;
+  color: white;
+  padding: 12px 16px;
+  cursor: pointer;
+  border: 1px solid #ede8ff;
+  border-radius: 14px;
+  font-weight: 650;
+  box-shadow: 0 3px 11px #26145521;
+}
+.ai-toggle span {
+  margin-left: 8px;
+  font-size: 12px;
+  color: #ece5ff;
+}
+.ai-panel {
+  position: absolute;
+  bottom: 52px;
+  left: 0;
+  width: min(310px, calc(100vw - 32px));
+  max-height: min(68svh, 650px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  box-sizing: border-box;
+  background: white;
+  padding: 16px;
+  border: 1px solid #dad9ec;
+  border-radius: 15px;
+  box-shadow: 0 6px 22px #34247724;
+}
+.ai-panel h2 {
+  font-size: 18px;
+  margin: 0;
+  letter-spacing: -0.03em;
+}
+.ai-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.ai-panel p,
+.ai-panel small {
+  font-size: 12px;
+  color: #646688;
+  line-height: 1.55;
+}
+.ai-panel p[role='alert'] {
+  color: #a22c41;
+}
+.ai-panel small {
+  display: block;
+}
+.ai-panel article {
+  border-top: 1px solid #e0dfec;
+  padding: 12px 0;
+}
+.ai-panel form {
+  margin: 16px 0;
+}
+.ai-panel textarea {
+  position: static;
+  display: block;
+  width: 100%;
+  padding: 9px;
+  margin: 8px 0;
+  resize: vertical;
+  min-height: 70px;
+  box-sizing: border-box;
+  font: inherit;
+  border: 1px solid #cbc6ea;
+  border-radius: 9px;
+}
+.ai-panel .plain:disabled {
+  cursor: default;
+  opacity: 0.65;
+}
+.ai-panel button {
+  font-size: 13px;
+}
+@media (max-width: 580px) {
+  .facilitator {
+    bottom: 72px;
+  }
+  .ai-panel {
+    max-height: 45svh;
+  }
+}
+
+.ai-panel button {
+  cursor: pointer;
+}
+.ai-panel button:disabled {
+  cursor: default;
+  opacity: 0.56;
+}
+.ai-panel .primary {
+  border: 0;
+  border-radius: 10px;
+  color: white;
+  background: #533cc6;
+  padding: 9px 13px;
+}
+.ai-panel .plain {
+  background: #f4f2ff;
+  color: #463692;
+  padding: 7px 9px;
+  line-height: 1.3;
+  white-space: normal;
+}
+.ai-panel .plain:hover:enabled {
+  background: #ebe7ff;
+}
+.ai-panel article small {
+  margin: 3px 0 10px;
+}
+.ai-panel article button + button {
+  margin-left: 5px;
+}
+.ai-panel .ai-heading button {
+  font-size: 17px;
+}

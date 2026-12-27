@@ -25,7 +25,7 @@ Check a task only after verifying it. Finish a phase when its acceptance criteri
 - [x] Configure ESLint and Prettier. Check for circular imports and prevent shared packages from importing apps.
 - [x] Add root scripts and CI for formatting, linting, type checks, tests and builds. Include a smoke test for each app.
 - [x] Prepare Docker Compose, placeholder environment configuration and documented startup commands.
-- [ ] Select a host supporting HTTPS, WebSockets and background workers. Identify available AI providers and credentials.
+- [ ] Select a host supporting HTTPS, WebSockets and background workers. Groq and its local credential passed the [Phase 11 check](docs/TESTING.md#ai-facilitator).
 
 **Acceptance criteria** — From a fresh checkout, install with the lockfile, start all four processes and run the same checks as CI. Confirm no private files are tracked. Record the repository eligibility check.
 
@@ -200,15 +200,17 @@ Check a task only after verifying it. Finish a phase when its acceptance criteri
 
 **Depends on** [Phase 9](#phase-9-offline-and-history).
 
-- [ ] Select and configure a real provider through a server-side adapter. Add deterministic fixtures for tests.
-- [ ] Run asynchronous jobs through the worker. Display progress, errors and retry options without blocking the canvas.
-- [ ] Implement M6a by clustering selected sticky notes into labelled themes while preserving unselected notes.
-- [ ] Implement M6b by generating editable shapes and connectors from a URL shortener prompt.
-- [ ] Implement M6c by writing a board summary and action items as editable content.
-- [ ] Validate structured output and recheck access, generation and affected inputs before applying results.
-- [ ] Commit each result as one CRDT edit with a durable undo record. Deduplicate job retries.
-- [ ] Test shared undo by a different editor after reconnect. Preserve unrelated edits and surface conflicts with later work.
-- [ ] Exercise provider timeout, malformed output, role revocation and worker restart after commit.
+- [x] Select and configure a real provider through a server-side adapter. Add deterministic fixtures for tests.
+- [x] Run asynchronous jobs through the worker. Display progress, errors and retry options without blocking the canvas.
+- [x] Implement M6a by clustering selected sticky notes into labelled themes while preserving unselected notes.
+- [x] Implement M6b by generating editable shapes and connectors from a URL shortener prompt.
+- [x] Implement M6c by writing a board summary and action items as editable content.
+- [x] Validate structured output and recheck access, generation and affected inputs before applying results.
+- [x] Commit each result as one CRDT edit with a durable undo record. Deduplicate job retries.
+- [x] Test shared undo by a different editor after reconnect. Preserve unrelated edits and surface conflicts with later work.
+- [x] Exercise provider timeout, malformed output, role revocation and worker restart after commit.
+
+**Local evidence.** The [Groq run and deterministic checks](PROGRESS.md#phase-11-ai-facilitator--27-december-2026) passed on disposable boards. Hosted acceptance is pending while publication is paused.
 
 **Acceptance criteria** — Run [all three workflows](docs/AI.md) on the live deployment with a real provider. Observe progress and one synchronized result per job. A second editor can reverse each clean result once, viewers observe the change and retries produce no duplicates.
 
@@ -216,11 +218,13 @@ Check a task only after verifying it. Finish a phase when its acceptance criteri
 
 **Depends on** [Phase 9](#phase-9-offline-and-history).
 
-- [ ] Seed a reproducible 2,000-object board with all six types. Record the object mix and test environment.
-- [ ] Measure cold and warm opening times through the first interactive viewport with the full document available.
-- [ ] Profile snapshot decoding, network transfer and rendering. Optimize the measured bottleneck.
-- [ ] Measure G2 smooth panning over a fixed route. Record frame times and visible stalls.
+- [x] Seed a reproducible 2,000-object board with all six types. Record the object mix and test environment.
+- [x] Measure cold and warm opening times through the first interactive viewport with the full document available.
+- [x] Profile snapshot decoding, network transfer and rendering. Optimize the measured bottleneck.
+- [x] Measure G2 smooth panning over a fixed route. Record frame times and visible stalls.
 - [ ] Repeat the same live measurements after changes. Check editing, selection and sync at scale.
+
+**Local evidence.** The [benchmark](PROGRESS.md#phase-12-performance--27-december-2026) repeated all measurements after viewport filtering and verified selection, movement and two-client synchronization. The live repeat awaits publication.
 
 **Acceptance criteria** — Demonstrate a live 2,000-object board loading in under 2 seconds. Report individual timings and panning behaviour separately using the [measurement protocol](docs/TESTING.md#measurement-protocol). Record misses and any remaining stalls.
 

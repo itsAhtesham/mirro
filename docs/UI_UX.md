@@ -33,7 +33,7 @@ Use Undo and Redo in the toolbar, or Ctrl/Cmd+Z and Ctrl/Cmd+Shift+Z on the canv
 - Click to select, Shift-click to extend selection and drag a marquee on empty space. Drag handles to resize. Double-click text to edit inline. Escape exits the current mode.
 - Keep connectors attached during movement. Move frame contents with their parent. Show a clear target before attaching a connector or dropping into a frame.
 - Use Ctrl/Cmd+Z and Ctrl/Cmd+Shift+Z for personal undo and redo. Let focused text inputs handle their own typing shortcuts. One drag produces one undo step.
-- Render visible objects and a small margin. Keep distant objects in the document. Measure smooth panning separately from the 2,000-object opening time.
+- The [canvas](../apps/web/src/board/canvas.tsx) renders objects within the viewport plus 144 screen pixels on each side. Selected objects stay mounted while panning. Fit uses the entire document, including distant objects. The [benchmark](TESTING.md#measurement-protocol) times opening and panning separately.
 - Show pending edits while offline. On reconnect, announce sync completion only after acknowledgement. On restore, warn about a generation change and preserve unsent local changes for recovery.
 
 ## Roles and discussion · M1 and M5
@@ -46,7 +46,9 @@ Choose a board member using the @ picker. The chip binds the member’s ID even 
 
 ## AI flow · M6
 
-Offer “Cluster selected notes” when stickies are selected, “Create diagram” with a text prompt and “Summarise board” for the whole board. Keep the canvas interactive during jobs. Show progress, failures and retry in the side panel. On success, provide “View result” and a distinct “Undo AI action” for authorized editors. Explain conflicts before removing later edits.
+Open **AI facilitator** on an account board. Shift-click two or more stickies for **Group stickies**, enter an architecture prompt for **Draw diagram** or choose **Summarize board**. The panel explains which text goes to Groq. Continue drawing while the job runs. The requester can cancel or retry from **Shared actions**.
+
+Choose **Show result** to navigate to the generated objects. Owners and editors can use **Undo AI action** after reconnect. If someone has changed the affected objects, the panel reports the conflict and preserves their edits. Viewers follow the results on the canvas.
 
 ## Optional features
 

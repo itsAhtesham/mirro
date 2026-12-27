@@ -53,7 +53,9 @@ Draw a snapshot through sequence 80 and a durable log containing 81–85. Explai
 
 ## How does an AI edit stay undoable for everyone?
 
-Explain why a worker's result needs a shared operation record beyond one browser's personal history. Trace the job ID, progress, permission checks, grouped change and saved inverse. Have a second editor undo and a viewer observe. Demonstrate retry protection. Explain what happens when someone edits a generated node before reversal.
+Use a disposable board and three profiles. Group six of eight stickies, draw a URL shortener diagram and summarize a decision with an explicit next step. For each result, reload the second editor, open **AI facilitator → Shared actions** and choose **Undo AI action**. Let the viewer observe both changes. Repeat the diagram, change a generated label and show how the server protects the edit.
+
+Follow the [job](../apps/worker/src/jobs.ts) through the Groq call and validation. The [writer](../apps/sync/src/writer.ts) checks current permissions and the original inputs. The [transaction](../packages/database/src/updates.ts) stores one Yjs change and its inverse with the completion receipt. Explain how a restarted worker finds an existing completion and how another editor can reverse the action with an empty personal undo stack. See the [test procedure](TESTING.md#ai-facilitator).
 
 ## Evidence to bring
 

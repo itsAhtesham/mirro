@@ -4,6 +4,7 @@ import type { BoardClient } from './client.js'
 import { textLimit, type Board, type Note, type Patch } from '@mirro/crdt'
 
 interface Props {
+  colorIndex: number
   note: Note
   patch: Patch | undefined
   scale: number
@@ -18,6 +19,7 @@ interface Props {
 }
 
 export function Sticky({
+  colorIndex,
   note,
   patch,
   scale,
@@ -54,6 +56,7 @@ export function Sticky({
   return (
     <article
       data-note={note.id}
+      data-color={colorIndex}
       data-x={x}
       data-y={y}
       data-selected={selected}

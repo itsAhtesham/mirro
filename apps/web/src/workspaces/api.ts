@@ -1,5 +1,7 @@
 import { versionSummary, boardObject } from '@mirro/crdt'
 import {
+  aiJob,
+  type AIRequest,
   commentReceipt,
   type CommentInput,
   discussion,
@@ -11,6 +13,14 @@ import {
 } from '@mirro/shared'
 
 function problem(status: number, code: unknown) {
+  if (code === 'AI_LIMIT') return 'Four jobs are already active. Wait for one to finish.'
+  if (code === 'AI_CONFLICT')
+    return 'Someone edited the result or linked new content to it. Review the affected objects before changing them.'
+  if (code === 'EMPTY_INPUT') return 'Add some board text before requesting a summary.'
+  if (code === 'SELECT_STICKIES') return 'Select 2–32 sticky notes that contain text.'
+  if (code === 'INPUT_TOO_LARGE') return 'Choose fewer or shorter notes for this job.'
+  if (code === 'STALE_BOARD_REVISION') return 'The board changed. Refresh and try again.'
+  if (code === 'AI_UNAVAILABLE') return 'This job is unavailable.'
   if (status === 401) return 'Your session ended. Sign in again.'
   if (status === 403) return 'You don’t have permission for this action.'
   if (code === 'MENTION_UNAVAILABLE') return 'Choose someone who still has access to this board.'
@@ -78,6 +88,16 @@ export function workspaceApi(token: string, expired: () => void) {
     save: (id: string, label: string) => send('boards/' + id + '/versions', 'POST', { label }),
     restore: (id: string, key: string) =>
       send('boards/' + id + '/versions/' + key + '/restore', 'POST'),
+    aiJobs: async (board: string) =>
+      aiJob.array().parse(await send('boards/' + board + '/ai/jobs')),
+    aiStart: async (board: string, input: AIRequest) =>
+      aiJob.parse(await send('boards/' + board + '/ai/jobs', 'POST', input)),
+    aiChange: async (board: string, id: string, action: 'retry' | 'cancel' | 'undo') => {
+      const path = action === 'undo' ? 'actions' : 'jobs'
+      return aiJob.parse(
+        await send('boards/' + board + '/ai/' + path + '/' + id + '/' + action, 'POST'),
+      )
+    },
     discussion: async (id: string) => discussion.parse(await send('boards/' + id + '/threads')),
     comment: async (
       target: { objectId: string; board: string } | { threadId: string },

@@ -11,6 +11,7 @@ import {
   fit,
   initialCamera,
   intersects,
+  paintBounds,
   marquee,
   move,
   placement,
@@ -80,4 +81,16 @@ it('includes fully enclosed frame children only once and excludes partial overla
   const partial = { ...note, id: 'partial', x: note.x + 170 }
   const link: Note = { ...note, id: 'link', type: 'connector', from: note.id, to: partial.id }
   expect(members([frame, note, partial, link], [frame.id, note.id, link.id])).toEqual([frame, note])
+})
+
+it('includes crossing lines and a screen-scaled margin after pan and zoom', () => {
+  const view = { x: -600, y: 200, scale: 2 }
+  const bounds = paintBounds(view, 800, 600)
+  const start = { x: -200, y: -100, w: 100, h: 80 }
+  const end = { ...start, x: 800 }
+  expect(intersects(start, bounds)).toBe(false)
+  expect(intersects(end, bounds)).toBe(false)
+  expect(intersects({ x: 300, y: -100, w: 900, h: 0 }, bounds)).toBe(true)
+  expect(intersects({ ...start, x: 550 }, bounds)).toBe(true)
+  expect(intersects({ ...start, x: 550 }, paintBounds({ ...view, scale: 4 }, 800, 600))).toBe(false)
 })

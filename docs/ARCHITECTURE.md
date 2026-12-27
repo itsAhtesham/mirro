@@ -40,9 +40,13 @@ Browser ── HTTPS ── API ─────────────── Po
 4. On reconnect, recheck access and exchange missing updates. Keep rejected local changes distinguishable from saved work. A restore changes the board generation so old offline edits cannot silently overwrite the restored state.
 5. Treat cursors and names as transient presence. Bind identity to the authenticated user. Persist comments separately against stable object IDs.
 
+## Canvas rendering at scale
+
+The [canvas](../apps/web/src/board/canvas.tsx) keeps the full replica on the client. Its [paint window](../apps/web/src/board/geometry.ts) converts the workspace dimensions and camera translation to board coordinates with a constant screen margin. Geometry uses projected positions during a drag. A crossing connector can be visible when neither endpoint is mounted. Selected objects retain their DOM nodes so editing and keyboard movement survive a pan. Selection, fit, stack order and group membership use all objects. At overview zoom every visible object is rendered. See the [opening and panning protocol](TESTING.md#measurement-protocol).
+
 ## AI and undo
 
-Capture selected IDs and a board revision. Return a job ID immediately. The worker validates proposed changes and the writer rechecks permissions and affected fields. If inputs changed incompatibly, ask for a rerun. Commit one grouped edit and a durable inverse record. Authorized editors can invoke shared undo even after reconnect. Keep individual local undo separate. See [collaboration design](CRDT.md).
+The sync service captures the relevant inputs and returns a durable job ID. The [worker](../apps/worker/src/jobs.ts) dispatches due IDs through Redis, claims a database lease and runs Groq outside the board writer. The [delivery loop](../apps/sync/src/ai-delivery.ts) submits validated results to the active writer. The worker validates proposed changes and the writer rechecks permissions and affected fields. If inputs changed incompatibly, ask for a rerun. Commit one grouped edit and a durable inverse record. Authorized editors can invoke shared undo even after reconnect. Keep individual local undo separate. See [collaboration design](CRDT.md).
 
 ## Failure cases to prove first
 

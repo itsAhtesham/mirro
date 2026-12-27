@@ -1,6 +1,6 @@
 # Collaboration and undo design
 
-The brief requires conflict-free realtime editing, offline merge, per-user undo and shared undoable AI changes. The local implementation covers drawing, personal undo, offline reload and generation changes. Shared AI undo is planned.
+The brief requires conflict-free realtime editing, offline merge, per-user undo and shared undoable AI changes. The local implementation covers drawing, personal undo, offline reload and generation changes. Phase 11 adds shared AI undo.
 
 ## Phase 3 prototype
 
@@ -69,9 +69,10 @@ Creation originates on the server. The creating client recognizes its own reques
 
 Yjs can skip fields overwritten by a peer and search older transactions for a usable inverse. Only one Yjs step is available to each reversal because server-created objects can sit between edits. The local history skips an overwritten step, then checks whether the next action is a creation or an edit. See the [undo ordering regression](../tests/board-client.test.ts).
 
-**AI actions.** The writer applies one transaction per result and saves a shared action ID, affected IDs, prior values and resulting values. Expose “Undo AI action” to every current owner or editor. Commenters and viewers observe the result. This permission interpretation preserves read-only roles.
+**AI actions · Phase 11.** Each [server batch](../packages/crdt/src/board.ts) runs on a disposable replica and captures a single Yjs transaction. The [writer](../apps/sync/src/writer.ts) keys that append by the job ID and stores its inverse in the same database transaction. Receiving a remote update leaves the personal undo manager alone. A [shared inverse](../apps/sync/src/ai-layout.ts) can be requested after reconnect by any current editor or owner.
 
-On undo, serialize the operation, verify the generation and compare affected content with the recorded result. Remove unchanged generated objects and restore changed fields to their previous values. Preserve unrelated edits. If later edits or new dependencies make reversal unsafe, show the conflict and offer a review of affected objects before a new compensating edit. Never silently erase a collaborator's work. Mark the action reversed atomically so concurrent undo requests apply once.
+For clustering, compare the resulting positions and restore only x and y. A later wording correction remains in the original shared text. For generated objects, compare all visible fields, including connector references. Refuse reversal if a peer edited a generated object, moved a grouped note or attached a new connector to a generated object. Return a 409 conflict so the collaborator can examine the board. Clean undo hides generated objects, retaining their Yjs identities and any discussion history. A durable reversal timestamp is committed with the inverse edit. State from a different restored generation cannot be reversed.
+
 
 ## Proof before scale
 

@@ -10,6 +10,8 @@ import {
   workspaceInput,
 } from '@mirro/shared'
 import {
+  getAIJob,
+  listAIJobs,
   readDiscussion,
   replyToThread,
   listMentions,
@@ -51,6 +53,10 @@ export function installWorkspaces(app: FastifyInstance, db: Database, evaluation
         ALREADY_MEMBER: 409,
         LAST_OWNER: 409,
         VERSION_UNAVAILABLE: 404,
+        AI_UNAVAILABLE: 404,
+        AI_CONFLICT: 409,
+        AI_LIMIT: 429,
+        AI_CANCELLED: 409,
         DISCUSSION_UNAVAILABLE: 404,
         MENTION_UNAVAILABLE: 409,
         STALE_BOARD_REVISION: 409,
@@ -82,6 +88,12 @@ export function installWorkspaces(app: FastifyInstance, db: Database, evaluation
     if (!token) throw new StorageError('UNAUTHORIZED')
     return withSession(db, token, work)
   }
+  app.get<Resource>('/boards/:id/ai/jobs', (req) =>
+    discuss(req, (tx, user) => listAIJobs(tx, id(req), user)),
+  )
+  app.get<Resource>('/ai/jobs/:id', (req) =>
+    discuss(req, (tx, user) => getAIJob(tx, user, id(req))),
+  )
   app.get<Resource>('/boards/:id/threads', (req) =>
     discuss(req, (tx, user) => readDiscussion(tx, user, id(req))),
   )

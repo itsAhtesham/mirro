@@ -95,10 +95,10 @@
     0 2px 3px #453a151a;
   border-radius: 3px;
 }
-.sticky:nth-child(3n + 2) {
+.sticky[data-color='0'] {
   background: #cfc5ff;
 }
-.sticky:nth-child(3n) {
+.sticky[data-color='1'] {
   background: #b5f0d7;
 }
 .sticky[data-selected='true'] {

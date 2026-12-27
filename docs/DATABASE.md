@@ -26,6 +26,12 @@ The [third migration](../packages/database/migrations/0002_request_key.sql) adds
 
 The [replay transaction](../packages/database/src/replay.ts) holds a shared lock while checking the active generation, selecting a checkpoint and verifying that every subsequent sequence through the recorded head is present.
 
+## Phase 11 AI jobs and shared history
+
+[Migration 0007](../packages/database/migrations/0007_romantic_angel.sql) creates `ai_jobs` and `ai_actions`. Jobs retain the request, actor, session digest, input revision, generation, selected source snapshot and a fingerprint. Queue and status indexes support [due work and recent board history](../packages/database/src/ai.ts). A lease token fences late workers. Queued rows double as the outbox, while applying rows retain validated results through a sync restart.
+
+The [regular append transaction](../packages/database/src/updates.ts) checks the grant and original session under board lock. A successful result transitions the job from applying to completed and stores its affected objects and prior positions under that same ID. A reversal sets its actor and timestamp once. Both transitions roll back if the payload, receipt or head update fails. Checkpoints can therefore remove old update rows while the action remains reversible. Earlier generations stay fenced. Inputs and inverse information currently share the database retention period.
+
 ## Phase 10 object discussions
 
 [Migration 0006](../packages/database/migrations/0006_parched_dragon_man.sql) adds threads keyed by board and object, ordered comments and recipient-specific notification rows. The stable object UUID belongs to the shared document. The sync writer resolves its type and centre before opening a thread. A live pin follows current geometry. The stored position is the fallback for a detached object. A restore affects the canvas while discussion IDs and read receipts survive independently.

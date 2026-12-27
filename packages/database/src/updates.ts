@@ -1,10 +1,12 @@
-import { and, eq } from 'drizzle-orm'
+export type AICommit = { id: string; before: unknown; after: unknown } | { undo: string }
+import { and, eq, sql } from 'drizzle-orm'
 import type { Database } from './client.js'
 import { StorageError } from './errors.js'
-import { boardMembers, boards, boardUpdates, receipts } from './schema.js'
+import { aiActions, aiJobs, boardMembers, boards, boardUpdates, receipts } from './schema.js'
 import { lockSession } from './sessions.js'
 
 type PendingUpdate = Omit<typeof boardUpdates.$inferInsert, 'sequence' | 'createdAt'> & {
+  ai?: AICommit
   sessionDigest?: string | null
   expectedHead: number
   writerFence: number
@@ -13,7 +15,7 @@ type PendingUpdate = Omit<typeof boardUpdates.$inferInsert, 'sequence' | 'create
 // The caller authenticates the actor and validates the CRDT change before this commit.
 export function appendBoardUpdate(db: Database, pending: PendingUpdate) {
   return db.transaction(async (tx) => {
-    const { expectedHead, writerFence, sessionDigest, ...update } = pending
+    const { expectedHead, writerFence, sessionDigest, ai, ...update } = pending
     // Lock the board and the grant together so a concurrent role change cannot race the append.
     const [current] = await tx
       .select({
@@ -46,6 +48,34 @@ export function appendBoardUpdate(db: Database, pending: PendingUpdate) {
       throw new StorageError(existing ? 'DUPLICATE_OPERATION' : 'STALE_BOARD_REVISION')
     }
 
+    // Win the completion or reversal exactly once. A failure below rolls back
+    // this transition, the receipt, the update and the new board head together.
+    if (ai) {
+      if ('undo' in ai) {
+        const [reversed] = await tx
+          .update(aiActions)
+          .set({ reversedAt: new Date(), reversedBy: update.actorId })
+          .where(and(eq(aiActions.id, ai.undo), sql`${aiActions.reversedAt} is null`))
+          .returning({ id: aiActions.id })
+        if (!reversed) throw new StorageError('AI_CONFLICT')
+      } else {
+        const [completed] = await tx
+          .update(aiJobs)
+          .set({ status: 'completed', output: null, error: null })
+          .where(
+            and(
+              eq(aiJobs.id, ai.id),
+              eq(aiJobs.boardId, update.boardId),
+              eq(aiJobs.requesterId, update.actorId),
+              eq(aiJobs.generation, update.generation),
+              eq(aiJobs.status, 'applying'),
+            ),
+          )
+          .returning({ id: aiJobs.id })
+        if (!completed) throw new StorageError('AI_CANCELLED')
+        await tx.insert(aiActions).values(ai)
+      }
+    }
     const sequence = current.head + 1
     const [inserted] = await tx
       .insert(boardUpdates)

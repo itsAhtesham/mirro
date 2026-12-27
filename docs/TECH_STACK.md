@@ -6,20 +6,20 @@ All workspaces and tests inherit strict TypeScript from `tsconfig.base.json`. Th
 
 ## Proposed tools
 
-The scaffold uses pnpm workspaces, React, Vite, Fastify and Zod. The database package uses Drizzle with node-postgres. BullMQ is exercised by the storage integration test. The collaboration prototype uses Yjs, ws and Playwright. Remaining choices below are proposed defaults. Hosting and model providers remain open.
+The scaffold uses pnpm workspaces, React, Vite, Fastify and Zod. The database package uses Drizzle with node-postgres. BullMQ is exercised by the storage integration test. The collaboration prototype uses Yjs, ws and Playwright. Remaining choices below are proposed defaults. Phase 11 uses Groq for local verification. Public hosting remains open.
 
 | Layer | Proposed choice | Reason and first check |
 | --- | --- | --- |
 | Repository | pnpm workspaces, optional Turborepo | Share schemas and board commands between processes. Verify a clean install and build. |
 | Web | React, Vite, Tailwind CSS, shadcn/ui | Compose the workspace shell, dialogs and controls. Verify keyboard focus and accessible menus. |
-| Canvas | Transformed HTML scene and SVG connectors | Keep native text selection and Yjs anchors across the six drawing types. SVG projects attached lines from object bounds. Measure redraw and pan cost at 2,000 objects in Phase 12. |
+| Canvas | Transformed HTML scene and SVG connectors | Keep native text selection and Yjs anchors across the six drawing types. SVG projects attached lines from object bounds. Cull offscreen elements after projecting attached lines. See the [2,000-object measurements](TESTING.md#measurement-protocol). |
 | Local UI | React state for the board viewport, tool and selection | These values belong to one tab. Verify that a second browser opens with its own view. |
 | Collaboration | Yjs, ws, IndexedDB and a service worker | The [browser cache](../apps/web/src/board/offline.ts) commits the snapshot, generation and pending operations together. The writer rechecks permission before replay. |
 | API | Node.js, Fastify, Zod | Reuse validated request schemas. Assert exact evaluation payloads in contract tests. |
 | Identity | Argon2id via @node-rs/argon2, opaque PostgreSQL sessions, Fastify rate limiting | Verify expiry and logout on HTTP and existing sockets. Evaluation sessions follow in Phase 8. |
 | Storage | PostgreSQL and Drizzle ORM | Couple update appends, sequence checks and undo records transactionally. Test migrations and snapshot replay. |
-| Jobs | Redis and BullMQ | Separate long model calls from interactive edits. Test retries and duplicate delivery. |
-| AI | Provider adapter for Gemini or OpenAI | Choose after checking available credentials, output quality, latency and cost. Validate structured responses with deterministic fixtures and a live smoke test. |
+| Jobs | BullMQ, Redis and PostgreSQL | The [dispatcher](../apps/worker/src/jobs.ts) sends job IDs to Redis. A database lease guards delivery. The sync service applies validated outputs. |
+| AI | [Groq adapter](../apps/worker/src/groq.ts) with `openai/gpt-oss-20b` | Generate typed content via strict JSON, verify locally and construct editable Yjs changes on the server. |
 | Testing | Vitest and Playwright | Test domain rules, independent browser sessions and offline behaviour. Include real service integration tests. |
 | Operations | Docker Compose, reverse proxy with TLS, GitHub Actions | Reproduce the service topology locally and verify public HTTPS and WebSocket access on deployment. |
 

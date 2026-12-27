@@ -1,4 +1,4 @@
-import { threadInput, changeRole, resourceId } from '@mirro/shared'
+import { aiRequest, threadInput, changeRole, resourceId } from '@mirro/shared'
 import { randomUUID } from 'node:crypto'
 import type { FastifyInstance } from 'fastify'
 import { versionInput, noteInput, notePatch, objectId, operationId } from '@mirro/crdt'
@@ -34,6 +34,24 @@ export function installBoards(app: FastifyInstance, authorize: Authorize, origin
       .header('Cache-Control', 'no-store')
       .code(201)
       .send(await writer.startThread(actor, input.data))
+  })
+  const jobs = '/api/boards/:board/ai/jobs'
+  app.post<BoardRoute>(jobs, async (req, reply) => {
+    const { writer, actor } = await auth(req.params.board, req.headers.authorization)
+    const data = aiRequest.safeParse(req.body)
+    if (!data.success) throw new Rejected(400, 'INVALID_AI_REQUEST')
+    return reply.code(202).send(await writer.enqueue(actor, data.data))
+  })
+  type ActionRoute = { Params: { board: string; id: string } }
+  for (const command of ['retry', 'cancel'] as const) {
+    app.post<ActionRoute>(jobs + '/:id/' + command, async (req) => {
+      const { writer, actor } = await auth(req.params.board, req.headers.authorization)
+      return writer.control(actor, operation(req.params.id), command)
+    })
+  }
+  app.post<ActionRoute>('/api/boards/:board/ai/actions/:id/undo', async (req) => {
+    const { writer, actor } = await auth(req.params.board, req.headers.authorization)
+    return writer.undoAI(actor, operation(req.params.id))
   })
   const versions = '/api/boards/:board/versions'
   type VersionRoute = { Params: { board: string; id: string } }

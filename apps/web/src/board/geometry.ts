@@ -51,6 +51,16 @@ export function marquee(start: Point, end: Point): Box {
   }
 }
 
+// Include nearby controls and shadows so objects appear before reaching the edge.
+export function paintBounds(view: Camera, width: number, height: number): Box {
+  const padding = 144
+  return {
+    ...toBoard(view, { x: 0, y: 0 }),
+    w: (width + 2 * padding) / view.scale,
+    h: (height + 2 * padding) / view.scale,
+  }
+}
+
 export function intersects(a: Box, b: Box) {
   return Math.abs(a.x - b.x) * 2 <= a.w + b.w && Math.abs(a.y - b.y) * 2 <= a.h + b.h
 }

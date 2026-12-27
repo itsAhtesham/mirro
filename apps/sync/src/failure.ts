@@ -11,6 +11,10 @@ export class Rejected extends Error {
 
 export function failure(error: unknown) {
   if (error instanceof Rejected) return error
+  if (error instanceof StorageError && error.code === 'AI_UNAVAILABLE')
+    return new Rejected(404, error.code)
+  if (error instanceof StorageError && error.code === 'AI_LIMIT')
+    return new Rejected(429, error.code)
   if (error instanceof StorageError && error.code === 'UNAUTHORIZED')
     return new Rejected(401, error.code)
   if (

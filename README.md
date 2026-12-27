@@ -2,7 +2,7 @@
 
 Mirro is a realtime collaborative whiteboard for the India AI Open Round 2 Full Stack Developer challenge at the Scale level. Teams will be able to sketch systems, group ideas and turn a discussion into action items on a shared canvas.
 
-**Status · Phase 10 verified locally.** Board members can discuss objects and follow mentions from their inbox. Offline recovery and restorable versions are available. Deployment remains paused.
+**Status · Phase 12 tested locally.** All ten 2,000-object openings finished under two seconds. The slowest took 396 ms. Run `pnpm test:performance` to repeat the [browser benchmark](docs/TESTING.md#measurement-protocol). Publication remains paused.
 
 ## Run locally
 
@@ -86,6 +86,24 @@ Type `@` and select a board member from the list. The selected chip identifies t
 
 Run `pnpm test:discussion` for the [role and notification checks](docs/TESTING.md#comments-and-mentions).
 
+### AI facilitator
+
+Use account mode with local PostgreSQL and Redis. The ignored root `.env` needs `AI_PROVIDER=groq`, `AI_MODEL=openai/gpt-oss-20b` and `AI_API_KEY` from [Groq Console](https://console.groq.com/keys). Use `REDIS_URL` for a custom Redis server. For the bundled local services the worker uses the configured Redis host port. Keep credentials server-side. On your local database run
+
+```sh
+pnpm infra:up
+pnpm db:migrate
+pnpm dev:auth
+```
+
+The facilitator opens from the canvas. On a board where you are an owner or editor, try the following.
+
+- Shift-click two or more sticky notes and choose **Group stickies**. The original notes move into labelled frames. Other stickies remain in place.
+- Enter “Draw the architecture of a URL shortener” in **Architecture prompt**. Choose **Draw diagram** and **Show result**. Move a component and edit its label.
+- Write down a decision and a next step, then choose **Summarize board**. Check the editable summary and action items against the source notes.
+
+The worker sends selected text, diagram prompts or board text to Groq when requested. Shared actions survive reload. A different editor can select **Undo AI action**. If the result has conflicting edits, review those objects before making a correction. See the [design](docs/AI.md) and [offline fixtures and opt-in real-provider check](docs/TESTING.md#ai-facilitator).
+
 ### Optional local storage
 
 For a disposable test, run `pnpm test:storage` with Docker Compose available. It uses a fresh database, replaces both containers to verify persistence and removes its own volumes afterward. No local credentials are required.
@@ -109,7 +127,7 @@ Seeding accepts `localhost`, `127.0.0.1` and `[::1]` by default. For an intentio
 - An infinite canvas with editable objects, connectors, frames and per-user undo.
 - Role-based workspaces, shared boards, live cursors, offline editing and restorable history.
 - Object discussions with mentions and notifications.
-- An AI facilitator that clusters sticky notes, converts prompts to editable diagrams and summarises the board with action items. Each result should sync and support undo.
+- A Groq facilitator that groups stickies, draws editable diagrams and summarizes the board with action items. Editors can undo each result together.
 
 The proposed implementation uses a React canvas, a Node.js API, a Yjs sync service and an asynchronous AI worker. PostgreSQL stores durable state and Redis carries background jobs.
 

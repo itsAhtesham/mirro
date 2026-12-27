@@ -1,24 +1,33 @@
-# AI facilitator design
+# AI facilitator · Phase 11
 
-M6 requires three asynchronous features with visible progress. Each result must become an editable CRDT change, synchronize to everyone and support undo.
+Owners and editors can run three actions while editing continues. The browser shows job stages, the requesting editor can cancel or retry, and any current editor or owner can undo a completed result. Open **AI facilitator → Shared actions** to inspect the history after a reload. See the [local setup](../README.md#ai-facilitator) and [smoke checks](TESTING.md#ai-facilitator).
 
-| Feature | Input and output | Acceptance example |
+## Model inputs and editable results
+
+The [Groq adapter](../apps/worker/src/groq.ts) defaults to `openai/gpt-oss-20b` and calls the fixed chat completion endpoint with a strict JSON schema. The pinned competition contract specifies the outcomes. The bounds, model and deterministic layout are implementation decisions.
+
+| Action | Sent by the worker | Constructed by sync |
 | --- | --- | --- |
-| M6a · Cluster | Send selected sticky IDs and text. Return labelled groups of IDs. Lay out the original notes in labelled frames. | Select six of eight notes. Every selected ID appears once. The other two notes stay in place. Undo restores the original positions and frame membership. |
-| M6b · Diagram | Send a prompt. Return nodes with labels and typed edges. Lay out editable shapes and connectors in a free area. | Request a URL shortener architecture. Move a node, edit a label and check that attached edges follow on another client. Test clean undo separately. |
-| M6c · Summary | Send board content with object references. Return a summary and action items. Insert them as editable text and stickies in a frame. | Verify a decision and a stated next step appear. Do not invent owners or deadlines. Undo removes the generated frame and content. |
+| Group stickies | Numbered text from 2–32 selected nonempty stickies. | Partition labels become editable frames. Move each selected sticky once, keeping IDs and shared text. Unselected notes keep their previous values. |
+| Draw diagram | The user’s architecture prompt, up to 1,200 UTF-16 units. | Up to 16 labelled rectangles and ellipses with up to 30 editable connectors. Numeric endpoints resolve to new UUIDs. Projections follow their nodes as they move. |
+| Summarize board | Numbered visible board text, including decisions and next steps. | A named frame, editable text and one sticky per verified action quote. The [summary reducer](../apps/worker/src/generate.ts) splits larger boards into bounded chunks and remaps citations to the original indices. |
+
+The worker sends plain text and numeric indices. Board IDs, user IDs, coordinates, session credentials, presence and comment threads stay out of the model input. The provider receives the submitted prompt or relevant board text. Use synthetic content for checks. The adapter never prints authorization headers, source text or model responses. The request instructs the model to treat embedded commands as untrusted. It receives no tools or database access.
+
+[Output validation](../packages/shared/src/ai.ts) enforces exact shapes and limits, a complete partition of the selected indices, valid distinct directed edges and exact board quotations for action items. The model supplies a prose summary. Review that prose for accuracy. Validation can establish a quote’s source but cannot prove the model understood a decision. The [layout](../apps/sync/src/ai-layout.ts) assigns object IDs and places content to the right of the current board bounds. Oversized groups, out-of-bounds positions or updates beyond the payload budget fail before publication.
 
 ## Job lifecycle
 
-1. Authorize an owner or editor, validate input and capture the board generation, relevant revision, selected IDs and input content. Persist a job and enqueue it via the outbox. Return its ID immediately.
-2. Show queued, reading, generating, validating, applying and completed stages. Include failed, stale and cancelled states. Report real stages without fabricated percentages.
-3. Treat board text as untrusted data. Send only necessary content to the configured provider. Keep credentials server-side. For large summaries, process bounded chunks and combine results with source IDs.
-4. Validate structured output. Reject unknown IDs, duplicate group members, dangling edges, unsupported shapes, unbounded sizes and non-finite geometry. Generate stable object IDs on the server. Keep layout deterministic and model output free of executable commands.
-5. Recheck current permissions, generation and affected inputs before applying. Keep unrelated edits. If required inputs changed, mark the job stale and offer regeneration.
-6. Submit one grouped edit through the board writer with the job ID as a retry key. Commit the update and inverse information together. Notify connected clients and expose shared undo. See [CRDT design](CRDT.md).
+1. The sync writer checks the actor, captures relevant inputs and computes a fingerprint. The [durable outbox](../packages/database/src/ai.ts) records the request, generation and input head. The board accepts up to four active requests. A UUID retry returns the existing job for the same actor and request.
+2. The [worker](../apps/worker/src/jobs.ts) reconciles due rows into BullMQ. Redis carries a job UUID. A 120-second PostgreSQL lease guards updates by this consumer. A stale delivery cannot publish a replacement output. The worker verifies account, board role and generation, calls Groq, validates the response and persists an applying result. The provider call runs outside the board queue. Chrome polls more frequently while the panel is open.
+3. The [delivery loop](../apps/sync/src/ai-delivery.ts) finds applying jobs and uses the same writer registry as HTTP and WebSocket clients. The writer checks the grant, original session, generation and affected inputs. A stale note or restored board requires a new job. A diagram uses the newest bounds. Summary generation depends on visible source text. Clustering also checks selected geometry.
+4. The writer validates the output again, creates one update on a disposable replica and validates the complete canvas. The [append transaction](../packages/database/src/updates.ts) atomically consumes the applying state, records the inverse, stores the Yjs update and receipt and advances the board head. Connected members receive the committed change. A replay after an interrupted delivery finds the durable completion.
+5. An authorized editor can issue [shared undo](CRDT.md#two-undo-paths) after reconnect. A single inverse hides generated objects and restores only the previous coordinates of grouped notes. Other text and independent changes survive. Changed generated content, moved grouped notes or newly attached connectors return a conflict. The original generation fences all actions after restore.
 
-## Failure and bonus cases
+## Failure handling
 
-Retry transient provider failures with bounded backoff. Handle a timeout, malformed output, a worker crash after commit and duplicate job delivery without partial shapes or duplicate diagrams. Test each feature with deterministic fixtures and a real provider on the live link.
+The [provider adapter](../apps/worker/src/groq.ts) bounds network requests to 30 seconds. It retries transient failures through the worker up to three attempts with backoff and a longer pause after rate limiting. An editor can retry their own failed job. Cancelling clears the current lease so a late response cannot write. A provider call that was already sent may still count against the provider quota. If the worker dies while generating, another delivery can reclaim the expired lease. A crash during a provider call can cost another inference. The database transaction guarantees one committed canvas result.
+
+Inputs and successful inverse data remain in PostgreSQL. Keep access to storage restricted. Live deployment verification is pending.
 
 For bonus critique, attach comments to referenced objects after validating access and IDs. For voice input, request microphone access on demand, show an editable transcript and create a sticky on confirmation. Test denied microphone access. Neither bonus replaces an M6 feature.

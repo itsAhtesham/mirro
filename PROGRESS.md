@@ -1,6 +1,6 @@
 # Project status
 
-**27 December 2026 · Phase 10 verified locally.** Comments, replies, pins and notifications passed local browser checks. Publication and the two Phase 8 deployment checks remain paused at the owner’s request.
+**27 December 2026 · Phase 12 tested locally.** All ten measured openings on the optimized 2,000-object board finished under two seconds. Publication remains paused. Hosted checks for Phases 8, 11 and 12 are pending.
 
 ## Documentation review
 
@@ -18,9 +18,9 @@ Use strict TypeScript throughout the application and tests. Follow the [modular 
 ## Open decisions
 
 - Confirm the portal deadline because the stated duration differs from the dates. The public repository was created after the captured unlock date. Check any additional eligibility rules before submission.
-- Benchmark the single writer with larger boards before deployment. Confirm the browser access flow for evaluation if additional portal instructions appear.
+- Repeat the 2,000-object benchmark on the deployed revision. Confirm the browser access flow for evaluation if additional portal instructions appear.
 - The proposed shared undo permits any current editor or owner to reverse a safe AI action. Read-only participants see the result. The screenshots do not settle later conflicting edits or grant viewers write access.
-- Choose credentials, provider and host before the live AI test. Do not record secrets here.
+- Groq is configured locally. Choose a host and configure its worker credentials before the hosted AI check.
 
 ## Phase 0 complete · 22 December 2026
 
@@ -177,8 +177,38 @@ Local work after `0371457` using Node v20.19.0, Chrome, loopback servers and dis
 - **Review.** The first checks encountered a missing navigation step in the test and a text assertion that could match the unsent composer. Added explicit navigation and waited for a persisted article. A global page header style also positioned thread headers over the canvas. Scoped the layout override to the discussion panel and verified drawing controls while reviewing the thread. The expanded five-account scenario passed.
 - **Checks.** `pnpm check` passed formatting, lint, dependency rules, builds, strict types and all 97 unit tests. The new [schema tests](tests/discussion.test.ts) cover normalization, duplicate recipients, malformed text and spoofed fields. All 10 suites passed in a single local run of `pnpm exec tsx --test --test-concurrency=1 tests/*.integration.ts` in 254 seconds. The discussion run took 25 seconds. Docker fixtures migrated and seeded isolated databases. Deployment and public proxy checks remain pending.
 
+## Phase 11 AI facilitator · 27 December 2026
+
+Local work after `2b51e3e` with Node 20, Chrome, loopback servers and disposable PostgreSQL and Redis instances. The worker loaded the ignored local credential. Migration 0007 ran on temporary databases. `pnpm db:generate` reported no schema drift.
+
+- **Real provider.** The [opt-in browser test](docs/TESTING.md#ai-facilitator) ran with Groq and `openai/gpt-oss-20b` using synthetic material. It grouped six of eight stickies into two frames, built a connected URL shortener diagram and summarized a PostgreSQL decision and extracted the test task. Each action advanced the board head once. A second editor reloaded and reversed each result while a viewer observed. All eight original objects matched after each undo. A repeated undo kept the same head. Commenters and viewers received 403 on submission and reversal.
+- **Recovery.** The [fixture run](tests/ai.integration.ts) restarted the worker and sync after a commit. Replay skipped inference and left one durable change. A moved node kept its connector attached. Undo returned 409 after a later label change and preserved the edit. Malformed output failed validation. A simulated timeout recovered on retry. Cancellation, revoked access, changed source text and version restore prevented late writes.
+- **Corrections.** The first browser check tried to select notes underneath the open panel. The test now selects them before opening it and matches the submission POST explicitly so a polling response cannot satisfy the wait. A strict type check found incompatible source and built copies of the board class. Moving the layout regression into the sync workspace resolved the import mismatch.
+- **Checks.** `pnpm check` passed formatting, lint, module boundaries, builds, strict types and 102 tests. All 11 suites passed in 442 seconds with `pnpm exec tsx --test --test-concurrency=1 tests/*.integration.ts` using the deterministic adapter for AI. The separate real-provider browser run passed in about 30 seconds. Hosted acceptance awaits publication.
+
+## Phase 12 Performance · 27 December 2026
+
+Local comparison on the Phase 11 working tree after `2b51e3e`. Production web bundle via Vite preview, API and sync on loopback, disposable PostgreSQL and Redis, no network or CPU throttling. Headless Chrome 159, 1,440 × 900 CSS pixels, 11th Gen Intel(R) Core(TM) i5-1135G7 @ 2.40GHz, Node 20.19.0. One authenticated context at a time for loads and panning, two contexts for synchronization. The [fixture and protocol](docs/TESTING.md#measurement-protocol) specify the six object counts and fixed route.
+
+| Opening in ms | Trial 1 | Trial 2 | Trial 3 | Trial 4 | Trial 5 | p50 | p95 | ≥2,000 ms |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Before · cold | 555 | 393 | 413 | 388 | 394 | 394 | 555 | 0 |
+| Before · warm | 413 | 376 | 397 | 503 | 504 | 413 | 504 | 0 |
+| After · cold | 396 | 249 | 252 | 261 | 247 | 252 | 396 | 0 |
+| After · warm | 223 | 207 | 204 | 210 | 212 | 210 | 223 | 0 |
+
+| Pan interval in ms | p50 | p95 | Maximum | Gaps over 50 ms | Changes | Route |
+| --- | --- | --- | --- | --- | --- | --- |
+| Before | 16.7 | 33.8 | 47.6 | 0 | 240 | 5,133 ms |
+| After | 16.7 | 17.0 | 34.0 | 0 | 240 | 4,050 ms |
+
+- **Profile.** The state message carried about 499,000 characters for a 374 KB checkpoint. Cold median socket-open to state receipt was 16 ms before and 14 ms after. Synchronous state processing took 87 ms before and 88 ms after. The time from processed state to painted viewport fell from 178 to 24 ms. The document still holds all 2,000 objects.
+- **Rendering.** The initial scene mounted 48 objects, down from 2,000. [Viewport filtering](apps/web/src/board/canvas.tsx) uses the measured canvas size, zoom and a 144-pixel margin. It keeps selected objects mounted, projects connectors against both endpoints and uses the full board order for note colours. All objects appear together when fitting the board. The longest observed pan interval was 34 ms after the change. These are local animation-frame samples.
+- **Corrections.** The first timing script failed because a browser callback referenced a TypeScript runtime helper. The first complete run reused the same browser document for warm samples. Excluded those results, forced a reload and reran both configurations. The [benchmark](tests/performance.integration.ts) now checks for a fresh painted document, a distant object entering and leaving the scene, shared movement, peer text, selection and all 2,000 objects after Fit. The AI browser check fits generated results before counting them because new frames can be outside the initial viewport.
+- **Checks.** `pnpm check` passed formatting, linting, dependency rules, strict type checks, builds and 103 unit tests. The production benchmark passed. All six serial browser regressions passed in 132 seconds with `pnpm exec tsx --test --test-concurrency=1 tests/{ai,board,canvas,discussion,drawing,history}.integration.ts`. These covered deterministic AI actions, shared editing, gestures, object threads, drawing, offline recovery and history. Public load, panning and collaboration measurements await publication.
+
 ## Next session
 
-Continue [Phase 8](TASKS.md#phase-8-realtime-collaboration) on a chosen deployment when the owner approves publication. The next local work is [Phase 11 AI facilitator](TASKS.md#phase-11-ai-facilitator).
+Continue [Phase 8](TASKS.md#phase-8-realtime-collaboration) on a chosen deployment when the owner approves publication. The next local phase is [Phase 13](TASKS.md#phase-13-additional-features).
 
 For future entries, include date, commit, environment, completed task, command or scenario, observed outcome, remaining issue and next step. Keep local and deployed evidence separate.

@@ -3,7 +3,11 @@ import { message } from './api.js'
 
 // Load immediately after a local action, then check for other users' posts.
 // Wait for each response before scheduling another request.
-export function useFeed<T>(load: (() => Promise<T>) | undefined, revision: number | boolean) {
+export function useFeed<T>(
+  load: (() => Promise<T>) | undefined,
+  revision: number | boolean,
+  interval = 5000,
+) {
   const [data, setData] = useState<T>()
   const [error, setError] = useState('')
   useEffect(() => {
@@ -23,7 +27,7 @@ export function useFeed<T>(load: (() => Promise<T>) | undefined, revision: numbe
           setError(message(reason))
         }
       } finally {
-        if (active) timer = window.setTimeout(() => void refresh(read), 5000)
+        if (active) timer = window.setTimeout(() => void refresh(read), interval)
       }
     }
     void refresh(load)
@@ -31,6 +35,6 @@ export function useFeed<T>(load: (() => Promise<T>) | undefined, revision: numbe
       active = false
       clearTimeout(timer)
     }
-  }, [load, revision])
+  }, [load, revision, interval])
   return { data, error }
 }

@@ -27,6 +27,8 @@
     "test:workspaces": "pnpm build && tsx --test tests/workspaces.integration.ts",
     "test:history": "pnpm build && tsx --test tests/history.integration.ts",
     "test:discussion": "pnpm build && tsx --test tests/discussion.integration.ts",
+    "test:performance": "pnpm build && tsx --test tests/performance.integration.ts",
+    "test:ai": "pnpm build && tsx --test tests/ai.integration.ts",
     "test:auth": "pnpm build && tsx --test tests/auth.integration.ts",
     "dev:board": "MIRRO_DEMO=true pnpm dev",
     "test:collaboration": "pnpm build && tsx --test --test-concurrency=1 tests/evaluation.integration.ts tests/tls.integration.ts",

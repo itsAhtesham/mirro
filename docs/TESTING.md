@@ -97,9 +97,30 @@ Run `pnpm test:discussion` with Docker and Chrome. The [integration suite](../te
 - Move a note, follow the notification in Chrome and check the focused thread and read state. Repeat from the dashboard. Restore a version that excludes an object and reply on the detached thread. Restart sync and reopen the discussion. Restore the original object and verify the same thread and pin.
 - Delete the disposable commenter’s board grant. Check that subsequent reads, posts, replies and notification acknowledgement fail or return an empty inbox. Other participants retain the discussion and board access.
 
+## AI facilitator
+
+Run `pnpm test:ai` for the [browser scenario](../tests/ai.integration.ts) with deterministic responses, disposable PostgreSQL and Redis, a BullMQ worker and separate Chrome sessions. It needs Docker and Chrome. Run these commands from the repository root for an optional real Groq check with the local key.
+
+```sh
+pnpm build
+LIVE_GROQ=1 node --env-file=.env --import tsx --test tests/ai.integration.ts
+```
+
+The live-provider option sends synthetic content to Groq and uses provider quota. It finishes after the three workflows. Check that six selected notes move into themes, that the URL shortener diagram has connected editable components and that the summary includes the stated decision and an action quote. After each job, a second editor reloads and reverses it while a viewer watches. Confirm the original board state and check that the viewer cannot undo.
+
+The deterministic run also replays a completed job after worker and sync restarts, drags a diagram node, checks connector projection and tries undo after a later edit. It injects malformed output and a timeout, changes source text, revokes an editor, cancels work and restores an earlier version during generation. Check for duplicate or stale changes. Repeat the three workflows on the submission deployment when publication resumes and record hosted evidence separately.
+
 ## Measurement protocol
 
-Seed a reproducible mix of all six types. Record the mix, browser, device, network, server location and cache state. Measure from opening the board to the first rendered, interactive viewport with all 2,000 objects available in the document. Repeat cold and warm loads and report individual timings and percentiles. The portal gives no percentile rule. Capture frame times along a fixed pan path. Do not infer load time from API latency alone.
+Run `pnpm test:performance` from the repository root with Docker Compose and Chrome installed. The [performance test](../tests/performance.integration.ts) builds the production bundle and starts Vite preview, the API and sync on loopback ports. It creates a disposable account and checks that the target board is empty before writing a Yjs checkpoint in temporary PostgreSQL. Fixture setup and Chrome startup finish before measurement.
+
+- **Fixture.** Use deterministic UUIDs and labels on a 50 × 40 grid with 240 × 180 spacing. Cycle through 334 sticky notes, 334 rectangles and 333 each of ellipses, text boxes, linked connectors and frames. Each connector joins the rectangle and ellipse preceding it. The camera opens at the origin at 100% zoom.
+- **Opening.** Start the browser clock at navigation to the authenticated board URL. Wait for Live, all 2,000 objects in the local document, and a mounted text editor. Allow two animation frames for paint. The timer includes application startup and session restoration. A fresh browser context with the registered session provides each cold sample. After the IndexedDB save, reload the same page for its warm sample. Keep the server running across all five pairs. Only the first cold opening includes the initial writer load.
+- **Profile.** The browser records the times of socket open, state message delivery, completion of the synchronous message handler and interactive paint. Socket wait includes server work and transport. Handler time includes parsing, validation, CRDT application and synchronous cache work. The final interval includes React rendering, layout and frame scheduling. Snapshot bytes and state message length describe different encodings.
+- **Panning.** In a 1,440 × 900 viewport, drag the hand from (1230, 490) to (210, 490) and back twice with 60 steps per leg. Sample the transformed scene on animation frames and report intervals between changes, including gaps above 50 ms. The stall threshold is a local diagnostic. Check that distant objects enter and leave the rendered scene. Select and move a note, edit it in a second browser context and verify both changes. Fit the board and count all 2,000 objects.
+- **Reporting.** The command prints individual loads, nearest-rank p50 and p95, maximum and misses. Any opening of 2,000 ms or more fails this local test. The competition specifies no percentile rule. With five samples the p95 is the maximum. See [local results](../PROGRESS.md#phase-12-performance--27-december-2026).
+
+For hosted acceptance, repeat the fixture on an isolated test board using the public application URL. Record the revision, browser, device, cache state, network conditions and server region. Repeat the route and two-client edits. Record every opening, timing miss and visible stall separately.
 
 ## Optional and release checks
 

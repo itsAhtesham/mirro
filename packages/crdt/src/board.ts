@@ -151,7 +151,26 @@ export class Board {
     }
   }
 
+  // Called only on a disposable server replica. Capture one update for the
+  // entire result, excluding it from the browser's personal undo stack.
+  batch(create: Note[], move: Note[], hide: string[] = []) {
+    const moves = move.map((note) => this.prepare(note.id, { x: note.x, y: note.y }))
+    const removed = hide.map((id) => {
+      const map = this.objects.get(this.storedId(id) ?? id)
+      if (!(map instanceof Y.Map)) throw new InvalidPatch('Unknown object')
+      return map
+    })
+    return this.change(() => {
+      for (const note of create) this.insert(note)
+      for (const update of moves) update()
+      for (const map of removed) map.set('hidden', true)
+    })
+  }
   create(input: Note) {
+    return this.change(() => this.insert(input))
+  }
+
+  private insert(input: Note) {
     const { id, text, ...fields } = newNote.parse(input)
     if (this.storedId(id)) throw new Error('Duplicate object')
     for (const endpoint of [fields.from, fields.to]) {
@@ -160,12 +179,10 @@ export class Board {
       if (!(target instanceof Y.Map) || target.get('hidden') || target.get('type') === 'connector')
         throw new InvalidPatch('Unknown connector target')
     }
-    return this.change(() => {
-      const map = new Y.Map<unknown>()
-      for (const [key, value] of Object.entries(fields)) map.set(key, value)
-      map.set('text', new Y.Text(text))
-      this.objects.set(id, map)
-    })
+    const map = new Y.Map<unknown>()
+    for (const [key, value] of Object.entries(fields)) map.set(key, value)
+    map.set('text', new Y.Text(text))
+    this.objects.set(id, map)
   }
 
   patch(id: string, input: Patch) {

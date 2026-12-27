@@ -124,6 +124,9 @@ importers:
       '@mirro/config':
         specifier: workspace:*
         version: link:../../packages/config
+      '@mirro/database':
+        specifier: workspace:*
+        version: link:../../packages/database
       '@mirro/shared':
         specifier: workspace:*
         version: link:../../packages/shared
@@ -157,6 +160,9 @@ importers:
 
   packages/database:
     dependencies:
+      '@mirro/shared':
+        specifier: workspace:*
+        version: link:../shared
       drizzle-orm:
         specifier: 0.45.4
         version: 0.45.4(@types/pg@8.23.1)(pg@8.23.1)

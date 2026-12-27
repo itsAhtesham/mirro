@@ -1,5 +1,5 @@
 export { connectDatabase, type Database } from './client.js'
-export { appendBoardUpdate } from './updates.js'
+export { type AICommit, appendBoardUpdate } from './updates.js'
 export * as schema from './schema.js'
 export { normalizeEmail } from './email.js'
 export { StorageError, type StorageErrorCode } from './errors.js'
@@ -25,3 +25,4 @@ export {
   listMentions,
   markMentionRead,
 } from './discussion.js'
+export * from './ai.js'

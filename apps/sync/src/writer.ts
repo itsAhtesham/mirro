@@ -1,7 +1,21 @@
-import { canEdit, type Role, type CommentInput } from '@mirro/shared'
+import {
+  jobData,
+  validateOutput,
+  type AIRequest,
+  canEdit,
+  type Role,
+  type CommentInput,
+} from '@mirro/shared'
 import { Rejected } from './failure.js'
 import { Board, InvalidPatch, type Note, type Patch } from '@mirro/crdt'
 import {
+  enqueueAI,
+  getAIJob,
+  loadAIJob,
+  sharedAction,
+  failApplication,
+  changeAIJob,
+  type AICommit,
   appendBoardUpdate,
   compactBoard,
   createThread,
@@ -16,7 +30,8 @@ import {
   StorageError,
   type Database,
 } from '@mirro/database'
-import { createHash } from 'node:crypto'
+import { captureInput, layout, inverse, stageAction } from './ai-layout.js'
+import { randomUUID, createHash } from 'node:crypto'
 
 export interface Principal {
   displayName?: string
@@ -207,6 +222,88 @@ export async function openWriter(db: Database, boardId: string) {
         )
       })
     },
+    enqueue(actor: Principal, input: AIRequest) {
+      return serial(async () => {
+        if (!actor.sessionDigest || !canEdit(await access(actor)))
+          throw new StorageError('BOARD_EDIT_DENIED')
+        await refresh()
+        return enqueueAI(
+          db,
+          boardId,
+          { userId: actor.userId, sessionDigest: actor.sessionDigest },
+          revision(),
+          captureInput(live.notes(), input),
+        )
+      })
+    },
+    control(actor: Principal, id: string, command: 'cancel' | 'retry') {
+      return serial(async () => {
+        if (!actor.sessionDigest || !canEdit(await access(actor)))
+          throw new StorageError('BOARD_EDIT_DENIED')
+        return changeAIJob(
+          db,
+          boardId,
+          { userId: actor.userId, sessionDigest: actor.sessionDigest },
+          id,
+          command,
+        )
+      })
+    },
+    applyAI(id: string) {
+      return serial(async () => {
+        await refresh()
+        const job = await loadAIJob(db, boardId, id)
+        if (job.status !== 'applying') return
+        try {
+          const actor = {
+            userId: job.requesterId,
+            sessionDigest: job.sessionDigest,
+            expiresAt: null,
+          }
+          if (!canEdit(await access(actor))) throw new StorageError('BOARD_EDIT_DENIED')
+          if (job.generation !== generation)
+            return await failApplication(db, id, 'stale', 'BOARD_RESTORED')
+          const input = jobData.parse(job.input)
+          const notes = live.notes()
+          if (captureInput(notes, input.request).fingerprint !== input.fingerprint)
+            return await failApplication(db, id, 'stale', 'INPUT_CHANGED')
+          let staged: ReturnType<typeof stageAction>
+          try {
+            const result = validateOutput(input.request.kind, job.output, input.sources)
+            staged = stageAction(live, layout(notes, input, result))
+          } catch {
+            return await failApplication(db, id, 'failed', 'LAYOUT_LIMIT')
+          }
+          const moved = new Set(input.request.kind === 'cluster' ? input.request.ids : [])
+          const before = notes.filter((note) => moved.has(note.id))
+          await publishAI(actor, { id, before, after: staged.after }, staged)
+        } catch (reason) {
+          if (reason instanceof Rejected) return failApplication(db, id, 'stale', 'INPUT_CHANGED')
+          if (reason instanceof StorageError) {
+            if (reason.code === 'STALE_BOARD_REVISION') return
+            if (reason.code === 'AI_CANCELLED') return
+            return failApplication(db, id, 'failed', reason.code)
+          }
+          throw reason
+        }
+      })
+    },
+    undoAI(actor: Principal, id: string) {
+      return serial(async () => {
+        if (!actor.sessionDigest || !canEdit(await access(actor)))
+          throw new StorageError('BOARD_EDIT_DENIED')
+        await refresh()
+        const job = await loadAIJob(db, boardId, id)
+        if (job.status !== 'completed' || job.generation !== generation)
+          throw new StorageError('AI_CONFLICT')
+        const action = await sharedAction(db, id)
+        if (!action.reversedAt) {
+          const changes = inverse(live.notes(), action.before, action.after)
+          await publishAI(actor, { undo: id }, stageAction(live, changes))
+        }
+        return getAIJob(db, actor.userId, id)
+      })
+    },
     versions(actor: Principal) {
       return serial(async () => {
         await access(actor)
@@ -328,6 +425,31 @@ export async function openWriter(db: Database, boardId: string) {
       origin: edit.kind,
       requestKey,
     })
+    await publishCommit(staged, payload)
+  }
+
+  async function publishAI(
+    actor: Principal,
+    ai: AICommit,
+    { staged, payload }: ReturnType<typeof stageAction>,
+  ) {
+    const undo = 'undo' in ai
+    head = await appendBoardUpdate(db, {
+      boardId,
+      actorId: actor.userId,
+      sessionDigest: actor.sessionDigest,
+      generation,
+      writerFence,
+      expectedHead: head,
+      payload,
+      operationId: undo ? randomUUID() : ai.id,
+      origin: undo ? 'ai-undo' : 'ai',
+      requestKey: undo ? ai.undo : ai.id,
+      ai,
+    })
+    await publishCommit(staged, payload)
+  }
+  async function publishCommit(staged: Board, payload: Buffer) {
     live = staged
     await broadcast(payload)
     if (head % 32 === 0) {

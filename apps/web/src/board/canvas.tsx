@@ -1,9 +1,12 @@
+import { Facilitator, type AssistantAccess } from './ai-panel.js'
 import { Presence } from './presence.js'
 import { tools, drawing, members, targetAt, type Tool } from './tools.js'
 import type { Drawing } from './requests.js'
 import { Lines } from './lines.js'
 import {
   useEffect,
+  useLayoutEffect,
+  useMemo,
   useRef,
   useState,
   type PointerEvent,
@@ -19,6 +22,7 @@ import {
   fit,
   corners,
   intersects,
+  paintBounds,
   marquee,
   move,
   resize,
@@ -38,6 +42,7 @@ type Action =
 
 type Drag = { pointer: number; start: Point; end: Point; view: Camera; action: Action }
 type Props = {
+  ai?: AssistantAccess | undefined
   client: BoardClient
   canDraw: boolean
   canUndo: boolean
@@ -76,6 +81,7 @@ function pinch(a: Point, b: Point) {
 
 export function Canvas({
   client,
+  ai,
   canDraw,
   canUndo,
   canRedo,
@@ -91,6 +97,18 @@ export function Canvas({
   setView,
 }: Props) {
   const surface = useRef<HTMLDivElement>(null)
+  const [size, setSize] = useState({ width: 0, height: 0 })
+  useLayoutEffect(() => {
+    const element = surface.current
+    if (!element) return
+    const measure = () => {
+      setSize({ width: element.clientWidth, height: element.clientHeight })
+    }
+    measure()
+    const observer = new ResizeObserver(measure)
+    observer.observe(element)
+    return () => observer.disconnect()
+  }, [])
   const [tool, setTool] = useState<Tool>()
   const [source, setSource] = useState<Note>()
   function choose(next?: Tool) {
@@ -340,7 +358,15 @@ export function Canvas({
         }),
       )
     : notes
-  const objects = new Map(scene.map((n) => [n.id, n]))
+  // Project connectors against the entire preview, even if both ends are offscreen.
+  const objects = useMemo(() => new Map(scene.map((n) => [n.id, n])), [scene])
+  const bounds = paintBounds(view, size.width, size.height)
+  const selectedIds = useMemo(() => new Set(selection), [selection])
+  // Keep the active editor and captured grip mounted throughout a gesture.
+  function visible(note: Note) {
+    return selectedIds.has(note.id) || intersects(note, bounds)
+  }
+  const connectors = scene.filter((n) => n.type === 'connector' && visible(n))
   const sketch =
     drag?.action.kind === 'draw'
       ? drawing(drag.action.tool, toBoard(drag.view, drag.start), toBoard(drag.view, drag.end))
@@ -351,19 +377,23 @@ export function Canvas({
       : undefined
   const target = tip && targetAt(notes, tip)
   const first = drag?.action.kind === 'draw' ? drag.action.source : source
-  const stacks = new Map<string, string[]>()
-  for (const n of notes) {
-    if (n.type === 'connector' || n.type === 'frame') continue
-    const key = n.x + ',' + n.y
-    const stack = stacks.get(key)
-    if (stack) stack.push(n.id)
-    else stacks.set(key, [n.id])
-  }
+  const stacks = useMemo(() => {
+    const byPosition = new Map<string, string[]>()
+    for (const n of notes) {
+      if (n.type === 'connector' || n.type === 'frame') continue
+      const key = n.x + ',' + n.y
+      const stack = byPosition.get(key)
+      if (stack) stack.push(n.id)
+      else byPosition.set(key, [n.id])
+    }
+    return byPosition
+  }, [notes])
   const spacing = 24 * view.scale * (view.scale < 0.5 ? 4 : 1)
   return (
     <div className="canvas-area">
       <div
         className="workspace"
+        data-object-count={notes.length}
         aria-label="Whiteboard"
         role="region"
         tabIndex={0}
@@ -396,7 +426,13 @@ export function Canvas({
           className="scene"
           style={{ transform: `translate(${view.x}px,${view.y}px) scale(${view.scale})` }}
         >
-          <Lines objects={objects} selected={selection} select={select} scale={view.scale} />
+          <Lines
+            connectors={connectors}
+            objects={objects}
+            selected={selection}
+            select={select}
+            scale={view.scale}
+          />
           {tip && drag ? (
             <svg className="links" aria-hidden="true">
               <line
@@ -420,18 +456,20 @@ export function Canvas({
           )}
           {notes
             .filter((note) => note.type !== 'connector')
-            .map((note) => {
+            .map((note, index) => {
+              if (!visible(objects.get(note.id) ?? note)) return null
               const stack = stacks.get(note.x + ',' + note.y) ?? []
               const next =
                 stack.length > 1 ? stack[(stack.indexOf(note.id) + 1) % stack.length] : undefined
               return (
                 <Sticky
                   key={note.id}
+                  colorIndex={index % 3}
                   note={note}
                   patch={patches?.get(note.id)}
                   scale={view.scale}
                   selected={
-                    selection.includes(note.id) || first?.id === note.id || target?.id === note.id
+                    selectedIds.has(note.id) || first?.id === note.id || target?.id === note.id
                   }
                   single={!tool && selection.length === 1}
                   editable={editable}
@@ -532,6 +570,23 @@ export function Canvas({
               : 'Drag between shapes or click two shapes'
             : 'Click or drag to place ' + tool.label.toLowerCase()}
         </div>
+      )}
+      {ai && (
+        <Facilitator
+          {...ai}
+          stickies={notes
+            .filter((note) => note.type === 'sticky' && selectedIds.has(note.id))
+            .map((note) => note.id)}
+          focus={(ids) => {
+            const panel = surface.current
+            if (!panel) return
+            const found = new Set(ids)
+            const group = notes.filter((note) => found.has(note.id))
+            if (!group.length) return
+            setView(fit(group, panel.clientWidth, panel.clientHeight))
+            select(group.map((note) => note.id))
+          }}
+        />
       )}
       <div className="canvas-tools" role="group" aria-label="Canvas controls">
         <button

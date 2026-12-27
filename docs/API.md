@@ -153,13 +153,19 @@ Both POSTs return 201 and `{threadId, commentId}`. Supply a fresh UUID for `id` 
 
 Invalid payloads return 400. A viewer write or a nonmember request returns 403. Missing objects, missing threads and inaccessible inbox items return 404. A conflicting request ID, changed board revision during anchoring or invalid recipient returns 409. A failed post rolls back all related rows.
 
-## Proposed application routes
+## AI jobs · Phase 11
 
-The following future routes support the UI independently of the four evaluation calls.
+Use the existing bearer session. Owners and editors can submit jobs and reverse completed actions. Board viewers and commenters can inspect progress. Each POST to the job collection needs a client-created UUID `id`. Reuse the same UUID and normalized input when repeating an unconfirmed submission. Reuse with another actor, input or board returns 409. Check [the schemas](../packages/shared/src/ai.ts) for exact fields.
 
-| Method and route | Purpose |
+| Method and path | Request or result |
 | --- | --- |
-| POST /api/boards/{id}/ai/jobs, GET /api/ai/jobs/{job_id} | Start work and poll progress |
-| POST /api/boards/{id}/ai/actions/{action_id}/undo | Request one shared inverse edit |
+| POST `/api/boards/{id}/ai/jobs` | Returns 202 with an `AIJob` immediately. Use `{kind:"cluster", id, ids}`, `{kind:"diagram", id, prompt}` or `{kind:"summary", id}`. |
+| GET `/api/ai/jobs/{job_id}` | Returns a single job for a current board member. Unknown or inaccessible jobs return 404. |
+| GET `/api/boards/{id}/ai/jobs` | Returns up to 50 recent jobs, newest first. |
+| POST `/api/boards/{id}/ai/jobs/{job_id}/cancel` | The original requester may cancel unfinished work while they can edit. |
+| POST `/api/boards/{id}/ai/jobs/{job_id}/retry` | The original requester may retry a failed job in the same board generation. |
+| POST `/api/boards/{id}/ai/actions/{job_id}/undo` | Owner or editor may undo a clean result. Repeated reversal returns the existing result. Later conflicting work returns 409. |
+
+The response exposes the request ID, board and actor IDs, generation, kind, timestamp, attempt count, current state, a safe error code, affected object IDs and reversal information. The server keeps raw inputs, provider responses, session digests and undo data private. If role checks fail, the operation returns 403. Invalid requests return 400. Capacity limits return 429. A stale job requires recapturing the source through a new request. See [job recovery](AI.md#failure-handling).
 
 For WebSocket access at `/sync/{board_id}`, authenticate before sending board data. Negotiate generation, exchange missing Yjs updates and relay ephemeral presence. Acknowledge durably accepted edits. Reject stale generations and unauthorized mutations. See [CRDT design](CRDT.md).

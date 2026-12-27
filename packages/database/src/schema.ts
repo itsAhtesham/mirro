@@ -4,6 +4,7 @@ import {
   customType,
   index,
   integer,
+  jsonb,
   pgEnum,
   pgTable,
   primaryKey,
@@ -263,3 +264,43 @@ export const notifications = pgTable(
     index('inbox_by_recipient').on(t.recipientId, t.readAt),
   ],
 )
+
+// The job row is also the transactional outbox. Redis carries only its UUID.
+export const aiJobs = pgTable(
+  'ai_jobs',
+  {
+    id: id(),
+    boardId: uuid('board_id')
+      .notNull()
+      .references(() => boards.id),
+    requesterId: uuid('requester_id')
+      .notNull()
+      .references(() => users.id),
+    sessionDigest: text('session_digest').notNull(),
+    generation: integer('generation').notNull(),
+    inputHead: integer('input_head').notNull(),
+    kind: text('kind').notNull(),
+    status: text('status').notNull().default('queued'),
+    input: jsonb('input').notNull(),
+    output: jsonb('output'),
+    error: text('error'),
+    attempts: integer('attempts').notNull().default(0),
+    lease: uuid('lease'),
+    availableAt: timestamp('available_at', { withTimezone: true }).defaultNow().notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    index('ai_dispatch').on(t.status, t.availableAt),
+    index('ai_by_board').on(t.boardId, t.createdAt),
+  ],
+)
+export const aiActions = pgTable('ai_actions', {
+  id: uuid('id')
+    .primaryKey()
+    .references(() => aiJobs.id),
+  before: jsonb('before').notNull(),
+  after: jsonb('after').notNull(),
+  reversedBy: uuid('reversed_by').references(() => users.id),
+  reversedAt: timestamp('reversed_at', { withTimezone: true }),
+  createdAt: createdAt(),
+})
