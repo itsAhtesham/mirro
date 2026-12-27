@@ -3,6 +3,11 @@ import { Rejected } from './failure.js'
 import { Board, InvalidPatch, type Note, type Patch } from '@mirro/crdt'
 import {
   appendBoardUpdate,
+  compactBoard,
+  listVersions,
+  saveVersion,
+  restoreVersion,
+  versionData,
   loadHistory,
   readRole,
   setBoardRole,
@@ -13,6 +18,8 @@ import {
 import { createHash } from 'node:crypto'
 
 export interface Principal {
+  displayName?: string
+  evaluation?: boolean
   userId: string
   sessionDigest: string | null
   expiresAt: Date | null
@@ -46,18 +53,45 @@ function matchesLegacyKey(board: Board, edit: Edit, key: string) {
 }
 
 export async function openWriter(db: Database, boardId: string) {
-  const { board, log } = await loadHistory(db, boardId)
-  const { generation, writerFence } = board
-  let head = board.head
-  let live = new Board()
-  const receipts = new Map<string, { actorId: string; key: string; kind: string }>()
-  for (const row of log) {
-    live.apply(row.payload)
-    if (row.requestKey)
-      receipts.set(row.operationId, { actorId: row.actorId, key: row.requestKey, kind: row.origin })
+  async function replay() {
+    const { board, log, snapshot } = await loadHistory(db, boardId)
+    const doc = new Board()
+    if (snapshot) doc.apply(snapshot.payload)
+    for (const row of log) doc.apply(row.payload)
+    doc.notes()
+    return { doc, board }
   }
-  live.notes()
-
+  const initial = await replay()
+  let { generation, writerFence, head } = initial.board
+  let live = initial.doc
+  let retired = false
+  const revision = () => ({ generation, writerFence, head })
+  // Existing subscribers must rejoin before receiving deltas from a new baseline.
+  function disconnect() {
+    for (const send of listeners.keys()) send('SYNC_UNAVAILABLE')
+    listeners.clear()
+  }
+  function verify(current: { generation: number; writerFence: number } | undefined) {
+    if (!current || current.generation !== generation || current.writerFence !== writerFence) {
+      retired = true
+      disconnect()
+      throw new StorageError('STALE_BOARD_REVISION')
+    }
+  }
+  async function refresh() {
+    if (retired) throw new StorageError('STALE_BOARD_REVISION')
+    const current = await db.query.boards.findFirst({
+      where: (table, { eq }) => eq(table.id, boardId),
+      columns: { generation: true, writerFence: true, head: true },
+    })
+    verify(current)
+    if (current?.head === head) return
+    const updated = await replay()
+    verify(updated.board)
+    head = updated.board.head
+    live = updated.doc
+    disconnect()
+  }
   // One queue orders joins, REST reads and writes. A failed operation must release the next waiter.
   let tail = Promise.resolve()
   function serial<T>(work: () => Promise<T>) {
@@ -100,9 +134,14 @@ export async function openWriter(db: Database, boardId: string) {
   }
 
   return {
+    get retired() {
+      return retired
+    },
+    checkAccess: access,
     join(actor: Principal, send: Listener, ready: Ready) {
       return serial(async () => {
         const role = await access(actor)
+        await refresh()
         ready(Buffer.from(live.snapshot()), generation, role)
         listeners.set(send, { actor, ready })
       })
@@ -141,71 +180,141 @@ export async function openWriter(db: Database, boardId: string) {
     read(actor: Principal) {
       return serial(async () => {
         await access(actor)
+        await refresh()
         return live.notes()
       })
     },
-    write(actor: Principal, operationId: string, edit: Edit) {
+    versions(actor: Principal) {
       return serial(async () => {
-        const actorId = actor.userId
-        if (!canEdit(await access(actor))) throw new StorageError('BOARD_EDIT_DENIED')
-        if (edit.kind === 'socket' && edit.generation !== generation)
-          throw new StorageError('STALE_BOARD_REVISION')
-        const requestKey = fingerprintEdit(edit)
-        const prior = receipts.get(operationId)
-        if (prior) {
-          if (
-            prior.actorId !== actorId ||
-            prior.kind !== edit.kind ||
-            (prior.key !== requestKey && !matchesLegacyKey(live, edit, prior.key))
-          ) {
-            throw new StorageError('DUPLICATE_OPERATION')
-          }
-          return
-        }
-
-        let staged: Board
-        let payload: Buffer
-        if (edit.kind === 'socket') {
-          payload = edit.data
-          try {
-            staged = live.stage(payload)
-          } catch {
-            throw new Rejected(400, 'INVALID_UPDATE')
-          }
-        } else {
-          staged = new Board()
-          staged.apply(live.snapshot())
-          if (edit.kind === 'patch' && !staged.storedId(edit.id))
-            throw new Rejected(404, 'OBJECT_NOT_FOUND')
-          try {
-            payload = Buffer.from(
-              edit.kind === 'create'
-                ? staged.create(edit.note)
-                : staged.patch(edit.id, edit.changes),
-            )
-          } catch (error) {
-            if (error instanceof InvalidPatch) throw new Rejected(400, 'INVALID_PATCH')
-            throw error
-          }
-          staged.notes()
-        }
-        head = await appendBoardUpdate(db, {
-          boardId,
-          actorId,
-          operationId,
-          generation,
-          writerFence,
-          sessionDigest: actor.sessionDigest,
-          expectedHead: head,
-          payload,
-          origin: edit.kind,
-          requestKey,
-        })
-        live = staged
-        receipts.set(operationId, { actorId, key: requestKey, kind: edit.kind })
-        await broadcast(payload)
+        await access(actor)
+        return listVersions(db, boardId)
       })
     },
+    preview(actor: Principal, id: string) {
+      return serial(async () => {
+        await access(actor)
+        const preview = new Board()
+        preview.apply(await versionData(db, boardId, id))
+        return preview.notes()
+      })
+    },
+    save(actor: Principal, label: string) {
+      return serial(async () => {
+        if (!canEdit(await access(actor))) throw new StorageError('BOARD_EDIT_DENIED')
+        await refresh()
+        return saveVersion(db, boardId, actor, revision(), Buffer.from(live.snapshot()), label)
+      })
+    },
+    restore(actor: Principal, id: string) {
+      return serial(async () => {
+        if ((await access(actor)) !== 'owner') throw new StorageError('BOARD_EDIT_DENIED')
+        await refresh()
+        const { next, payload } = await restoreVersion(
+          db,
+          boardId,
+          actor,
+          revision(),
+          Buffer.from(live.snapshot()),
+          id,
+        )
+        generation = next.generation
+        writerFence = next.writerFence
+        head = next.head
+        live = new Board()
+        live.apply(payload)
+        disconnect()
+        return { generation }
+      })
+    },
+    write(actor: Principal, operationId: string, edit: Edit, expectedGeneration?: number) {
+      return serial(async () => {
+        if (!canEdit(await access(actor))) throw new StorageError('BOARD_EDIT_DENIED')
+        for (let attempt = 0; ; attempt++) {
+          try {
+            await refresh()
+            if (expectedGeneration !== undefined && expectedGeneration !== generation)
+              throw new StorageError('STALE_BOARD_REVISION')
+            return await commit(actor, operationId, edit)
+          } catch (error) {
+            if (
+              attempt ||
+              !(error instanceof StorageError) ||
+              error.code !== 'STALE_BOARD_REVISION'
+            )
+              throw error
+            // Discard the staged copy. An intervening append requires fresh validation.
+          }
+        }
+      })
+    },
+  }
+  async function commit(actor: Principal, operationId: string, edit: Edit) {
+    const actorId = actor.userId
+    if (edit.kind === 'socket' && edit.generation !== generation)
+      throw new StorageError('STALE_BOARD_REVISION')
+    const requestKey = fingerprintEdit(edit)
+    const prior = await db.query.receipts.findFirst({
+      where: (t, { and, eq }) => and(eq(t.boardId, boardId), eq(t.operationId, operationId)),
+    })
+    if (prior) {
+      if (
+        prior.actorId !== actorId ||
+        prior.generation !== generation ||
+        prior.origin !== edit.kind ||
+        !prior.requestKey ||
+        (prior.requestKey !== requestKey && !matchesLegacyKey(live, edit, prior.requestKey))
+      ) {
+        throw new StorageError('DUPLICATE_OPERATION')
+      }
+      return
+    }
+
+    let staged: Board
+    let payload: Buffer
+    if (edit.kind === 'socket') {
+      payload = edit.data
+      try {
+        staged = live.stage(payload)
+      } catch {
+        throw new Rejected(400, 'INVALID_UPDATE')
+      }
+    } else {
+      staged = new Board()
+      staged.apply(live.snapshot())
+      if (edit.kind === 'patch' && !staged.storedId(edit.id))
+        throw new Rejected(404, 'OBJECT_NOT_FOUND')
+      try {
+        payload = Buffer.from(
+          edit.kind === 'create' ? staged.create(edit.note) : staged.patch(edit.id, edit.changes),
+        )
+      } catch (error) {
+        if (error instanceof InvalidPatch) throw new Rejected(400, 'INVALID_PATCH')
+        throw error
+      }
+      staged.notes()
+    }
+    head = await appendBoardUpdate(db, {
+      boardId,
+      actorId,
+      operationId,
+      generation,
+      writerFence,
+      sessionDigest: actor.sessionDigest,
+      expectedHead: head,
+      payload,
+      origin: edit.kind,
+      requestKey,
+    })
+    live = staged
+    await broadcast(payload)
+    if (head % 32 === 0) {
+      // Checkpoint failures cannot revoke an already committed and broadcast append.
+      try {
+        await compactBoard(db, boardId, revision(), Buffer.from(live.snapshot()))
+      } catch {
+        console.warn('Board checkpoint deferred', boardId, head)
+      }
+    }
   }
 }
 

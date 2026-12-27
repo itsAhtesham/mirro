@@ -1,7 +1,7 @@
 import { and, eq } from 'drizzle-orm'
 import type { Database } from './client.js'
 import { StorageError } from './errors.js'
-import { boardMembers, boards, boardUpdates } from './schema.js'
+import { boardMembers, boards, boardUpdates, receipts } from './schema.js'
 import { lockSession } from './sessions.js'
 
 type PendingUpdate = Omit<typeof boardUpdates.$inferInsert, 'sequence' | 'createdAt'> & {
@@ -53,6 +53,13 @@ export function appendBoardUpdate(db: Database, pending: PendingUpdate) {
       .onConflictDoNothing({ target: [boardUpdates.boardId, boardUpdates.operationId] })
       .returning({ sequence: boardUpdates.sequence })
     if (!inserted) throw new StorageError('DUPLICATE_OPERATION')
+    const { boardId, generation, operationId, actorId, origin, requestKey } = update
+    const [receipt] = await tx
+      .insert(receipts)
+      .values({ boardId, generation, operationId, actorId, origin, requestKey })
+      .onConflictDoNothing()
+      .returning({ operationId: receipts.operationId })
+    if (!receipt) throw new StorageError('DUPLICATE_OPERATION')
     await tx.update(boards).set({ head: sequence }).where(eq(boards.id, update.boardId))
     return sequence
   })

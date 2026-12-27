@@ -1,3 +1,4 @@
+import { Presence } from './presence.js'
 import { tools, drawing, members, targetAt, type Tool } from './tools.js'
 import type { Drawing } from './requests.js'
 import { Lines } from './lines.js'
@@ -203,6 +204,7 @@ export function Canvas({
 
   function update(event: PointerEvent<HTMLDivElement>) {
     const end = relative(event.currentTarget, event)
+    client.cursor(toBoard(view, end))
     if (touches.current.has(event.pointerId)) {
       const [a, b] = touches.current.values()
       touches.current.set(event.pointerId, end)
@@ -365,6 +367,7 @@ export function Canvas({
         }}
         onPointerDown={begin}
         onPointerMove={update}
+        onPointerLeave={() => client.cursor(null)}
         onPointerUp={finish}
         onPointerCancel={cancel}
         onLostPointerCapture={(e) => {
@@ -379,6 +382,7 @@ export function Canvas({
         }}
       >
         {children}
+        <Presence client={client} view={view} />
         <div
           className="scene"
           style={{ transform: `translate(${view.x}px,${view.y}px) scale(${view.scale})` }}

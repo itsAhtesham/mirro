@@ -1,3 +1,4 @@
+import { joinPresence } from './presence.js'
 import type { FastifyInstance } from 'fastify'
 import { clientMessage, maxFrameBytes, type ServerMessage } from '@mirro/crdt'
 import { WebSocketServer, WebSocket } from 'ws'
@@ -13,10 +14,14 @@ export function sockets(app: FastifyInstance, authorize: Authorize, origin: stri
     server.handleUpgrade(request, socket, head, (ws) => connect(ws, board))
   })
   function connect(ws: WebSocket, board: string) {
+    let presence: ReturnType<typeof joinPresence> | undefined
     const send = (message: ServerMessage) => {
-      if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(message))
+      if (ws.readyState !== WebSocket.OPEN) return
+      if (message.kind === 'peer' && message.peer.point && ws.bufferedAmount > 65536) return
+      ws.send(JSON.stringify(message))
     }
     const fail = (code: string) => {
+      presence?.leave()
       send({ kind: 'error', code })
       if (code === 'SYNC_UNAVAILABLE') ws.close(1011, 'Sync unavailable')
       else ws.close(1008, 'Request rejected')
@@ -26,12 +31,34 @@ export function sockets(app: FastifyInstance, authorize: Authorize, origin: stri
       else send({ kind: 'update', data: data.toString('base64') })
     }
     const timer = setTimeout(() => ws.close(1013, 'Join timed out'), 5000)
+    // Revalidate idle subscriptions too. No cursor coordinates go to storage.
+    let missed = 0
+    ws.on('pong', () => {
+      missed = 0
+    })
+    let checking = false
+    const heartbeat = setInterval(async () => {
+      if (ws.readyState !== WebSocket.OPEN) return
+      if (++missed > 2) return ws.terminate()
+      ws.ping()
+      if (!connection || !presence || checking) return
+      checking = true
+      try {
+        await connection.writer.checkAccess(connection.actor)
+      } catch (error) {
+        fail(failure(error).code)
+      } finally {
+        checking = false
+      }
+    }, 3000)
     let joined = false
     let expiry: NodeJS.Timeout | undefined
     ws.on('error', () => ws.terminate())
     ws.on('close', () => {
+      clearInterval(heartbeat)
       clearTimeout(timer)
       clearTimeout(expiry)
+      presence?.leave()
       connection?.writer.leave(publish)
     })
     let connection: Awaited<ReturnType<Authorize>> | undefined
@@ -58,7 +85,11 @@ export function sockets(app: FastifyInstance, authorize: Authorize, origin: stri
                   Math.max(0, actor.expiresAt.getTime() - Date.now()),
                 )
               send({ kind: 'state', data: data.toString('base64'), generation, role })
+              if (message.presence && !presence)
+                presence = joinPresence(writer, actor.displayName ?? role, send)
             })
+          } else if (message.kind === 'cursor' && connection && presence) {
+            presence.move(message.point)
           } else if (message.kind === 'edit' && connection) {
             await connection.writer.write(connection.actor, message.id, {
               kind: 'socket',

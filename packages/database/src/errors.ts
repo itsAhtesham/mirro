@@ -1,4 +1,5 @@
 const messages = {
+  VERSION_UNAVAILABLE: 'Version unavailable',
   LAST_OWNER: 'Keep at least one board owner',
   LINK_UNAVAILABLE: 'Invitation is unavailable',
   ALREADY_MEMBER: 'Already a board member',

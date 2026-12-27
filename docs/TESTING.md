@@ -49,6 +49,14 @@ Run `pnpm test:workspaces` with Docker Compose and Chrome. The [integration suit
 4. Downgrade an editor live and again while offline. Keep the draft separate on reconnect. Try a real [socket write](../apps/sync/test/auth-socket.ts) after the downgrade and verify the head stays fixed. Restart sync and compare all browsers.
 5. Reload a board and check that a valid session works. Repeat after expiry and revocation. Reject cookie restoration from a mismatched origin.
 
+## Local collaboration
+
+After `pnpm build`, run `pnpm exec tsx --test --test-concurrency=1 tests/evaluation.integration.ts tests/tls.integration.ts` with Docker, Chrome and OpenSSL. The evaluation test waits for the actual one-minute login and registration windows. Use `pnpm exec tsx --test --test-concurrency=1 tests/*.integration.ts` to include the earlier suites.
+
+The [evaluation harness](../tests/evaluation.integration.ts) first races REST creates and patches on a fresh board and checks all six types in independent browsers. It tests role restrictions on both transports, independent session isolation, authenticated viewer cursors, zoom, cursor cleanup, spoofed identity rejection and reconnect. Then it runs six separate Chromium processes with the two writable evaluation credentials. The second run uses eleven separate accounts in eleven independent contexts on another board. An additional viewer reopens each board. Each writer edits its own sticky while REST updates the width and creates new objects. Every writer then inserts a unique tag on one shared sticky. Every tag must occur once on every replica. The order may vary between runs.
+
+The test reports elapsed milliseconds using the runner's monotonic clock. Maximum join includes navigation and browser authorization up to the live state. Independent edits include the REST mutations and replica comparisons. The shared-object interval covers typing through convergence. Reopen measures a fresh view through live state. Durations exclude fixture and browser startup. Treat them as local samples on small boards. Use Phase 12 for the 2,000-object protocol.
+
 ## Evaluation contract
 
 1. With the evaluation flag enabled, call `POST /api/eval/session` twice. Validate the five [response fields](API.md), distinct boards and four independent principals per session.
@@ -73,6 +81,12 @@ Run `pnpm test:workspaces` with Docker Compose and Chrome. The [integration suit
 | M6b | Generate a URL shortener diagram | Shapes and connectors can be individually edited. |
 | M6c | Summarise a board containing a decision and assigned next step | Result contains a grounded summary and action items. |
 | M6 shared | Watch each job from two clients. Reconnect a different editor and undo. Repeat with worker retry and changed inputs. | Visible progress, one shared result and one safe reversal. No duplicate result or silent loss of later edits. |
+
+## Offline and history
+
+Run `pnpm test:history` with Docker and Chrome. The [browser suite](../tests/history.integration.ts) takes two accounts offline, edits opposite ends of a sticky and reloads both tabs with networking disabled. It reverses the reconnect order on the second pass. It saves a named version through the UI, checks editor restore denial and board isolation, restores as owner and reconnects a stale editor. Verify the backup, recovered draft, reopened editor and restarted sync service.
+
+The [writer regression](../apps/sync/test/recovery.ts) maintains an independent full replay during 70 commits. It compares a newly opened writer with that replica, repeats a compacted operation, corrupts the latest checkpoint and checks fallback. The suite restarts PostgreSQL before reopening. It also races a prefix checkpoint against a later append, advances a second writer’s head and changes the fence. The [workspace check](../tests/workspace-browser.ts) covers permission loss during a partition.
 
 ## Measurement protocol
 

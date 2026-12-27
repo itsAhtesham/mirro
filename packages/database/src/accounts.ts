@@ -1,5 +1,5 @@
 import { and, asc, eq, lte, sql } from 'drizzle-orm'
-import { randomBytes } from 'node:crypto'
+import { randomBytes, randomUUID } from 'node:crypto'
 import type { Database } from './client.js'
 import { normalizeEmail } from './email.js'
 import { boardMembers, boards, sessions, users } from './schema.js'
@@ -8,8 +8,8 @@ import { digestToken, resolveSession } from './sessions.js'
 
 type User = Pick<typeof users.$inferSelect, 'id' | 'email' | 'displayName'>
 
-async function issueSession(tx: Database, user: User, board: string | null) {
-  const token = randomBytes(32).toString('hex')
+async function issueSession(tx: Database, user: User, board: string | null, prefix = '') {
+  const token = prefix + randomBytes(32).toString('hex')
   await tx
     .delete(sessions)
     .where(and(eq(sessions.userId, user.id), lte(sessions.expiresAt, sql`now()`)))
@@ -82,4 +82,34 @@ export async function restoreSession(db: Database, token: string) {
     .from(users)
     .where(eq(users.id, session.userId))
   if (user) return { user, token, expiresAt: session.expiresAt.toISOString(), board: null }
+}
+
+// Use the normal membership checks and session expiry. Fixtures have no password.
+export function createEvaluation(db: Database) {
+  return db.transaction(async (tx) => {
+    const key = randomUUID()
+    async function principal(role: string) {
+      const [user] = await tx
+        .insert(users)
+        .values({ email: key + '-' + role + '@eval.invalid', displayName: 'Evaluation ' + role })
+        .returning({ id: users.id, email: users.email, displayName: users.displayName })
+      if (!user) throw new Error('Evaluation principal missing')
+      return user
+    }
+    const owner = await principal('owner')
+    const workspace = await createWorkspace(tx, owner.id, 'Evaluation')
+    const board = await createBoard(tx, owner.id, workspace.id, 'Evaluation board')
+    async function token(role: 'editor' | 'commenter' | 'viewer') {
+      const user = await principal(role)
+      await tx.insert(boardMembers).values({ boardId: board.id, userId: user.id, role })
+      return (await issueSession(tx, user, board.id, 'eval_')).token
+    }
+    return {
+      board_id: board.id,
+      owner_token: (await issueSession(tx, owner, board.id, 'eval_')).token,
+      editor_token: await token('editor'),
+      commenter_token: await token('commenter'),
+      viewer_token: await token('viewer'),
+    }
+  })
 }

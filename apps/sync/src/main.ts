@@ -1,6 +1,6 @@
 import { connectDatabase, databaseUrl, localDemoUrl } from '@mirro/database'
 import { installDemo } from './demo.js'
-import { appMode, loadPort } from '@mirro/config'
+import { evaluationEnabled, appMode, loadPort } from '@mirro/config'
 import { createApp } from './app.js'
 import { accountAccess } from './access.js'
 import { installBoards } from './routes.js'
@@ -13,7 +13,9 @@ if (mode !== 'preview') {
   const connection = connectDatabase(url)
   app.addHook('onClose', connection.close)
   const authorize =
-    mode === 'demo' ? await installDemo(app, connection.db) : accountAccess(connection.db)
+    mode === 'demo'
+      ? await installDemo(app, connection.db)
+      : accountAccess(connection.db, evaluationEnabled(process.env))
   const origin = new URL(process.env.PUBLIC_ORIGIN || 'http://localhost:5173').origin
   installBoards(app, authorize, origin)
 }

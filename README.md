@@ -2,7 +2,7 @@
 
 Mirro is a realtime collaborative whiteboard for the India AI Open Round 2 Full Stack Developer challenge at the Scale level. Teams will be able to sketch systems, group ideas and turn a discussion into action items on a shared canvas.
 
-**Status · Phase 7 verified locally.** Draw sticky notes, text, rectangles, ellipses, connectors and frames. Shared edits sync across browsers. Each editor has a personal undo history.
+**Status · Phase 9 verified locally.** Account boards support offline reloads, automatic merging and restorable versions. Deployment remains paused.
 
 ## Run locally
 
@@ -53,7 +53,7 @@ Complete [local storage setup](#optional-local-storage) below, including migrati
 
 1. Open the [owner](http://localhost:5173/) and [editor](http://localhost:5173/?role=editor) in separate browser windows. Use the [viewer](http://localhost:5173/?role=viewer) to check read-only access.
 2. Click **Sticky note** as owner. Drag its top edge or focus the handle and use arrow keys. Type in the same note as editor.
-3. Take the editor offline, edit the existing note in both windows and reconnect. Wait for **Live** before closing or refreshing. Pending edits exist only in the open tab. Creating notes requires a connection.
+3. Go offline in the editor tab and edit an existing note. Wait for **Saved on this device** and reload the same tab. Change the note in the owner tab and reconnect the editor. **Live** with no pending edits means the server acknowledged the queue. Creating new objects requires a connection.
 
 If creation is unconfirmed, choose **Retry note** in the same tab. Mirro reuses the original request even if the note already appeared. Concurrent edits can take a note beyond the 4,096-unit input limit. Both edits remain visible. Shorten the note to resume typing.
 
@@ -63,9 +63,20 @@ Run `pnpm test:board` with Docker Compose and Google Chrome installed for the [i
 
 Choose a drawing tool and click or drag on the canvas. Click the two shapes you want to connect. Drag a frame around objects, then drag its top grip to move the contents. Hold Space to pan. Use Ctrl/Cmd+Z to undo and Ctrl/Cmd+Shift+Z to redo while the board has focus. See the [keyboard shortcuts](docs/UI_UX.md).
 
+### Local evaluation and collaboration
+
+Run `EVAL_ENABLED=true pnpm dev:auth` after local account setup. Leave the flag unset during normal development. Create a test board with `POST /api/eval/session`. Keep the result private. Open `/#eval/<board_id>` and paste one role token into **Board token**. For a second participant use a separate tab with another token. The full [evaluation contract](docs/API.md#local-evaluation-and-presence) and [browser checks](docs/TESTING.md#local-collaboration) explain the roles and timings.
+
+
 ### Checks
 
 Run `pnpm check` for formatting, linting, dependency rules, the production build, strict type checks and Vitest. Individual commands are `pnpm format:check`, `pnpm lint`, `pnpm build`, `pnpm typecheck` and `pnpm test`. Run `pnpm format` to apply Prettier to code and configuration.
+
+### Offline reload and versions
+
+Apply the latest local migrations with `pnpm db:migrate` before starting account mode. Open the board online first using Chrome on localhost. IndexedDB retains the current canvas and pending changes to existing objects in that tab. Offline reload requires the service worker and a cached application shell. Keep the tab open if local storage is unavailable. On reconnect the app restores the session and checks board access before sending pending work.
+
+Choose **Versions** on an account board to inspect saved objects. Owners and editors can name a version. An owner can restore it after confirmation. Look for **Before restore** to recover the previous canvas. A stale tab can copy a draft or download its object data after reconnect. Run `pnpm test:history` for the [recovery checks](docs/TESTING.md#offline-and-history).
 
 ### Optional local storage
 

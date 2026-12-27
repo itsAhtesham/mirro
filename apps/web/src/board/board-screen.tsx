@@ -2,15 +2,17 @@ import type { Drawing } from './requests.js'
 import { useEffect, useState } from 'react'
 import type { AccountSession, DemoRole } from '@mirro/shared'
 import { MirroMark } from '@mirro/ui'
-import { BoardClient, type View } from './client.js'
+import { BoardClient, type View, type OfflineIdentity } from './client.js'
 import { Canvas } from './canvas.js'
 import { initialCamera, placement } from './geometry.js'
+import { Versions } from './versions.js'
 import { Share } from '../workspaces/share.js'
 import { workspaceApi } from '../workspaces/api.js'
 import './style.css'
 
 type Props =
-  | { identity: DemoRole }
+  | { identity: DemoRole | OfflineIdentity }
+  | { identity: { token: string; board: string; evaluation: true }; leave: () => void }
   | {
       identity: AccountSession & { board: string }
       title: string
@@ -36,9 +38,12 @@ export function BoardScreen(props: Props) {
   })
   const [viewport, setViewport] = useState(initialCamera)
   const [client] = useState(() => new BoardClient(identity, setView))
+  const [versions, setVersions] = useState(false)
   const [share, setShare] = useState(false)
   const [api] = useState(() =>
-    typeof identity === 'string' ? null : workspaceApi(identity.token, () => client.expire()),
+    typeof identity === 'string' || 'offlineUser' in identity || 'evaluation' in identity
+      ? null
+      : workspaceApi(identity.token, () => client.expire()),
   )
   const [adding, setAdding] = useState(false)
   const [creation, setCreation] = useState<'created' | 'retry' | 'denied'>('created')
@@ -62,8 +67,10 @@ export function BoardScreen(props: Props) {
     if (
       'back' in props &&
       (!unsaved || window.confirm('Leaving will discard unsaved changes. Return to workspaces?'))
-    )
+    ) {
+      if (unsaved) void client.discard()
       props.back()
+    }
   }
 
   async function logout() {
@@ -75,7 +82,9 @@ export function BoardScreen(props: Props) {
       return
     setLogoutError(false)
     setSigningOut(true)
-    if (!(await props.signOut())) {
+    if (await props.signOut()) {
+      await client.discard()
+    } else {
       client.offline()
       setLogoutError(true)
       setSigningOut(false)
@@ -101,11 +110,25 @@ export function BoardScreen(props: Props) {
   function hint() {
     if (signingOut) return 'Signing out…'
     if (logoutError) return 'Could not confirm sign-out. Please try again.'
-    if (view.status === 'Offline') return 'Keep this tab open. Edits will sync on reconnect.'
+    if (view.cacheError)
+      return 'Local storage is unavailable. Keep this tab open until sync completes.'
+    if (view.status === 'Offline') {
+      if (!demo && 'evaluation' in identity)
+        return 'Keep the evaluation tab open to sync on reconnect.'
+      if (!view.cached) return 'Saving on this device…'
+      if (
+        !navigator.serviceWorker?.controller ||
+        (navigator.onLine && !document.documentElement.dataset.offlineReady)
+      )
+        return 'Edits saved locally. Keep this tab open until the board reconnects.'
+      return 'Saved on this device. Pending edits will sync on reconnect.'
+    }
+
     if (view.waitingForCreation) return 'Waiting for the new object to sync…'
     if (!view.editable) return demo ? 'Local demo' : ''
     if (creation === 'retry') return 'Creation unconfirmed. Retry safely using the same request.'
     if (creation === 'denied') return 'The server declined this note.'
+    if (view.restored) return 'Board restored. Personal undo history has reset.'
     return 'Drag the top edge to move · Shift-click to select more · Hold Space to pan'
   }
 
@@ -118,17 +141,38 @@ export function BoardScreen(props: Props) {
           <MirroMark />
           Mirro
         </div>
-        {!demo && (
+        {'back' in props && (
           <button className="plain" disabled={adding || signingOut} onClick={back}>
             ← Boards
           </button>
         )}
-        <h1>{'title' in props ? props.title : 'Idea board'}</h1>
-        <output data-status={view.status}>
+        <h1>
+          {'title' in props
+            ? props.title
+            : !demo && 'evaluation' in identity
+              ? 'Evaluation board'
+              : 'Idea board'}
+        </h1>
+        <output data-status={view.status} data-cached={view.cached}>
           {view.status}
           {view.pending > 0 && ` · ${view.pending} pending`}
         </output>
         {!demo && view.role && <span className="board-role">{view.role}</span>}
+        {api && !demo && view.role && view.status === 'Live' && (
+          <>
+            <button className="plain" onClick={() => setVersions(true)}>
+              Versions
+            </button>
+            {versions && (
+              <Versions
+                role={view.role}
+                board={identity.board}
+                api={api}
+                close={() => setVersions(false)}
+              />
+            )}
+          </>
+        )}
         {api && view.role === 'owner' && view.status === 'Live' && (
           <button className="primary" onClick={() => setShare(true)}>
             Share
@@ -137,8 +181,30 @@ export function BoardScreen(props: Props) {
         {!demo && api && share && view.role === 'owner' && view.status !== 'Expired' && (
           <Share api={api} id={identity.board} close={() => setShare(false)} />
         )}
-        <span className="identity">{demo ? identity : identity.user.displayName}</span>
-        {!demo && (
+        <span className="identity">
+          {demo
+            ? identity
+            : 'evaluation' in identity
+              ? 'Evaluation'
+              : 'offlineUser' in identity
+                ? 'Offline'
+                : identity.user.displayName}
+        </span>
+        {'leave' in props && (
+          <button
+            className="plain"
+            onClick={() => {
+              if (
+                !unsaved ||
+                window.confirm('Leaving will discard unsaved changes. Leave this board?')
+              )
+                props.leave()
+            }}
+          >
+            Leave board
+          </button>
+        )}
+        {'signOut' in props && (
           <button className="logout" disabled={signingOut || adding} onClick={logout}>
             Sign out
           </button>
@@ -175,18 +241,27 @@ export function BoardScreen(props: Props) {
             Session ended. Copy any unsaved text, then sign out to log in again.
           </span>
         )}
-        {view.status === 'Rejected' && (
+        {view.status === 'Rejected' && !view.draft.length && (
           <span role="alert">Edit rejected. Copy unsaved text before reloading.</span>
         )}
         {!view.editable && view.status === 'Live' && <span>View only</span>}
         {view.draft.length > 0 && (
           <details className="draft">
-            <summary>Unsaved draft from before the role change</summary>
+            <summary>Unsaved draft · kept out of the shared board</summary>
             <textarea
               aria-label="Unsaved draft"
               readOnly
               value={view.draft.map((n) => n.text).join('\n\n')}
             />
+            <a
+              download="unsaved-board-edits.json"
+              href={
+                'data:application/json;charset=utf-8,' +
+                encodeURIComponent(JSON.stringify(view.draft, null, 2))
+              }
+            >
+              Download draft with positions
+            </a>
           </details>
         )}
         <span>{hint()}</span>

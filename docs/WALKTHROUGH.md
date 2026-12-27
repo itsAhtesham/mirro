@@ -26,6 +26,10 @@ For Phase 6, open the same board in two tabs. Zoom one tab to 200% and drag 60 p
 
 For Phase 7, draw a frame around a rectangle and connect the rectangle to an ellipse outside it. The [drawing rules](../apps/web/src/board/tools.ts) collect fully enclosed objects once at pointer-down. The [board](../packages/crdt/src/board.ts) validates the group before one transaction. The [line projection](../packages/crdt/src/drawing.ts) follows the new positions without storing a second copy of the endpoints. Use the [two-editor test](../tests/drawing.integration.ts) to show a label typed offline arriving after the move. Undo the movement and show that the label stays. Explain how [personal history](../apps/web/src/board/history.ts) distinguishes an edit made here from a remote update. Creation undo hides the shared object, so redo can recover its ID and text.
 
+For Phase 8, open two independent contexts and move the pointer while the second tab zooms. Show the [socket join](../apps/sync/src/sockets.ts) and [room](../apps/sync/src/presence.ts) to explain why a message cannot choose its own display name. Close a tab and follow the leave event. Contrast this with a PATCH that passes [authorization](../apps/sync/src/access.ts) and commits through the board writer. Use [the convergence assertions](../tests/evaluation.integration.ts) to explain why an HTTP success alone cannot prove all browsers saw the edit.
+
+For Phase 9, edit opposite ends of a note in two offline tabs, wait for local saving and reload both. Show the [replica and queue](../apps/web/src/board/offline.ts) in IndexedDB. Reconnect and point to the operation receipt that makes a lost acknowledgement safe to retry. Follow [replay](../packages/database/src/replay.ts) from the checkpoint through each later update. Save a version, edit again and restore it as the owner. Preview **Before restore** and reconnect an offline editor to show the separate draft.
+
 ## Suggested rehearsal
 
 | Minutes | Demonstration |

@@ -149,17 +149,19 @@ Check a task only after verifying it. Finish a phase when its acceptance criteri
 
 **Depends on** [Phase 7](#phase-7-drawing-tools).
 
-- [ ] Connect the full canvas to the shared writer. Publish authenticated names and live cursors, clearing presence on disconnect.
-- [ ] Gate the evaluation hooks behind an environment flag. Test disabled and enabled modes.
-- [ ] Implement `POST /api/eval/session` with one board, four users and the five exact response fields from the [API contract](docs/API.md).
-- [ ] Implement `GET /api/boards/{board_id}/objects` and `POST /api/boards/{board_id}/objects` for all six types.
-- [ ] Implement `PATCH /api/boards/{board_id}/objects/{id}` and preserve unspecified fields.
-- [ ] Exercise all four bearer tokens, invalid credentials and isolation between two evaluation sessions.
+- [x] Connect the full canvas to the shared writer. Publish authenticated names and live cursors, clearing presence on disconnect.
+- [x] Gate the evaluation hooks behind an environment flag. Test disabled and enabled modes.
+- [x] Implement `POST /api/eval/session` with one board, four users and the five exact response fields from the [API contract](docs/API.md).
+- [x] Implement `GET /api/boards/{board_id}/objects` and `POST /api/boards/{board_id}/objects` for all six types.
+- [x] Implement `PATCH /api/boards/{board_id}/objects/{id}` and preserve unspecified fields.
+- [x] Exercise all four bearer tokens, invalid credentials and isolation between two evaluation sessions.
 - [ ] Deploy the web, API and sync services with HTTPS and secure WebSockets. Enable evaluation hooks on the live test deployment.
 - [ ] Configure trusted proxy addresses for the deployment. Verify separate authentication limits for distinct source IPs and reset after the limit window.
-- [ ] Issue concurrent REST writes before and during browser sessions. Compare live views, reopened boards and GET results.
-- [ ] Run six independent browsers editing simultaneously and check for lost edits.
-- [ ] Run a separate 10+ concurrent editor test including same-object changes. Capture initial load and concurrency timings.
+- [x] Issue concurrent REST writes before and during browser sessions. Compare live views, reopened boards and GET results.
+- [x] Run six independent browsers editing simultaneously and check for lost edits.
+- [x] Run a separate 10+ concurrent editor test including same-object changes. Capture initial load and concurrency timings.
+
+**Local evidence.** The [evaluation suite](tests/evaluation.integration.ts) provisioned four roles and compared independent Chrome replicas against REST. [Local TLS](tests/tls.integration.ts) and proxy tests cover the local stack. Deployment and public verification are paused at the owner’s request.
 
 **Acceptance criteria** — On the live URL, verify exact evaluation payloads and role enforcement. Both concurrency runs converge without losing independent edits. Cursors disappear on disconnect and API changes appear without refresh.
 
@@ -167,14 +169,16 @@ Check a task only after verifying it. Finish a phase when its acceptance criteri
 
 **Depends on** [Phase 8](#phase-8-realtime-collaboration).
 
-- [ ] Cache the board in IndexedDB by user, board and generation. Show offline, pending and saved states.
-- [ ] Retain pending changes across offline reloads. Merge after reconnect in both connection orders.
-- [ ] Recheck access before replay. Preserve rejected work separately when permissions change.
-- [ ] Write consistent snapshots and compact incremental updates while edits continue.
-- [ ] Compare snapshot plus subsequent updates against full replay after a restart.
-- [ ] Save, list and preview versions. Restrict restore to authorized users and preserve the pre-restore state.
-- [ ] Reconnect a stale client after restore and verify it cannot silently overwrite the restored version.
-- [ ] Refresh an outdated head before restaging and retire a writer that loses its fence. Rejoin clients on generation changes.
+- [x] Cache the board in IndexedDB by user, board and generation. Show offline, pending and saved states.
+- [x] Retain pending changes across offline reloads. Merge after reconnect in both connection orders.
+- [x] Recheck access before replay. Preserve rejected work separately when permissions change.
+- [x] Write consistent snapshots and compact incremental updates while edits continue.
+- [x] Compare snapshot plus subsequent updates against full replay after a restart.
+- [x] Save, list and preview versions. Restrict restore to authorized users and preserve the pre-restore state.
+- [x] Reconnect a stale client after restore and verify it cannot silently overwrite the restored version.
+- [x] Refresh an outdated head before restaging and retire a writer that loses its fence. Rejoin clients on generation changes.
+
+**Local evidence.** The [history suite](tests/history.integration.ts) reloads two offline editors in Chrome and exercises save, preview, restore, backup and generation changes. The [recovery check](apps/sync/test/recovery.ts) compares full replay with a reopened board after a database restart, corrupts the newest checkpoint, races compaction with another append and rejects a retired writer.
 
 **Acceptance criteria** — A browser reload during a network outage preserves both users' independent edits after reconnect. Compacted state matches full replay. A restored version survives restart and stale clients cannot replace it.
 

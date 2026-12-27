@@ -1,6 +1,6 @@
 # Project status
 
-**27 December 2026 · Phase 7 verified locally.** All six drawing tools and personal undo and redo are available to editors. Phase 8 covers presence, evaluation hooks and concurrent clients. Hosted CI, deployment and live evaluation remain pending.
+**27 December 2026 · Phase 9 verified locally.** Offline reload and restorable board history passed local recovery checks. The owner chose local verification. Phase 8 deployment and public proxy checks remain open.
 
 ## Documentation review
 
@@ -134,8 +134,37 @@ Reviewed the working tree after `78306ac` against the six drawing tasks. The rev
 - **High severity · Undo order.** Move A, create B and move B. Have another editor overwrite B’s position. A single undo reverted the older move of A from 42 to 10. Yjs skipped the superseded move of B and continued into A because the REST creation was recorded separately. The [replica](packages/crdt/src/board.ts) now offers Yjs one edit at a time. The [local history](apps/web/src/board/history.ts) decides which board action comes next. The [regression](tests/board-client.test.ts) checks that undo hides B first, the next undo restores A and both redos keep the other editor’s position of 85.
 - **Local checks.** The regression failed on the original implementation and again against the stale package build. After rebuilding the CRDT package, both focused suites passed with 26 tests. On Node 20.19.0, `pnpm check` passed with 92 tests, including strict type checks, formatting, lint, builds and dependency boundaries. All six suites passed in one serial run of `pnpm exec tsx --test --test-concurrency=1 tests/*.integration.ts` with disposable Docker storage and Chrome. This included the two-editor offline merge, drawing, reload, authentication, storage and role-change checks. Hosted verification remains pending.
 
+## Phase 8 local engineering and review · 27 December 2026
+
+Working tree after `71a06a8` on Node 20.19.0, disposable Docker storage, Chrome and local PostgreSQL. The API and sync services used the normal board writer. No public endpoint was created. The owner chose local-only verification.
+
+`pnpm check` passed formatting, lint, dependency boundaries, production builds, strict type checks and 94 tests. All eight integration suites passed together with `pnpm exec tsx --test --test-concurrency=1 tests/*.integration.ts`. These covered accounts, board sync, canvas, drawing, evaluation, storage, local TLS and workspaces.
+
+- **Contract and permissions.** The [evaluation suite](tests/evaluation.integration.ts) compared two isolated boards, all four role credentials, disabled mode, all six object types and partial changes. Concurrent API updates reached the open owner and viewer. Both reconnected and reopened views matched stored state. Wrong credentials, cross-board requests, spoofed cursor names, malformed hooks and viewer or commenter writes were denied.
+- **Presence.** Server-authenticated display names use connection IDs. The test checked a named cursor under independent zoom, board isolation, disconnect removal, reconnection and revocation while idle. The heartbeat rechecks current access every three seconds for presence subscribers. Cursor movement stays outside the writer log.
+- **Local load evidence.** Six Chrome processes with two evaluation write identities and 11 separate signed-in writers in isolated contexts each inserted one unique tag into the same sticky. Independent browser writes overlapped REST creates and patches. Browser replicas and the reopened viewer matched GET. The [test](tests/evaluation.integration.ts) prints join, independent edits, same-object edits and reopen milliseconds. These samples exclude the 2,000-object benchmark.
+- **Proxy and TLS.** The local proxy fixture exercised IP separation, rejection of forged forwarding headers with trust disabled, 429 at request 21 and successful reset after one minute on both account routes. A [loopback TLS relay](tests/tls.integration.ts) verified the secure HttpOnly cookie, refresh, WSS editing, reload and logout with a temporary self-signed certificate. The public certificate chain and proxy remain unverified.
+- **Review.** The initial contract test could count repeated credentials as separate editors. The larger run now provisions 11 distinct accounts, accepts individual editor links and checks membership. The first strict build found a stale pointer timer field after coalescing moves. Removed it and reran the checks.
+
+One local run on small boards produced the following timings in milliseconds. The edit columns measure time through convergence checks for each batch.
+
+| Concurrent participants | Slowest join | Independent edits with REST | Same sticky | Viewer reopen |
+| --- | --- | --- | --- | --- |
+| 6 Chrome processes, 2 writer identities | 1,011 | 448 | 181 | 333 |
+| 11 contexts in one Chrome process, 11 writer identities | 1,892 | 1,308 | 416 | 286 |
+
+## Phase 9 offline and history · 27 December 2026
+
+Local working tree after `71a06a8` with Phase 8 changes present. Tests used Node v20.19.0, Chrome, loopback servers and disposable Docker services. Migration 0005 ran on temporary databases. Each fixture ran the migration command twice.
+
+- **Offline recovery.** Two accounts went offline, typed at opposite ends of one sticky and reloaded both tabs. Reconnecting the owner first and then the editor first produced exactly one prefix and suffix per round. The workspace test confirmed that an editor returning as a viewer could recover the unsent draft. The browser stores changes to existing objects. New objects require a connection. Reload recovery uses a previously opened board in the same tab.
+- **Versions.** The [history test](tests/history.integration.ts) saved and previewed a version in Chrome. An editor received 403 on restore. A cross-board preview returned 404. The owner restored the saved text and a creation from generation 1 returned 409. The editor’s older draft stayed separate after reconnect and reload. The previous canvas appeared in **Before restore**. Generation 2 and the restored text survived a sync restart.
+- **Storage.** The [recovery regression](apps/sync/test/recovery.ts) compared the reopened board with full replay of 70 operations after restarting PostgreSQL. Checkpoint 64 plus six updates matched. Retrying the compacted creation left the head at 70. An invalid checksum on 64 selected checkpoint 32 and 38 subsequent changes. A concurrent checkpoint through 68 retained updates 69, 70 and 71. Two writers preserved independent coordinates after head refresh. Increasing the fence retired the stale writer and the rejected patch stayed absent.
+- **Corrections.** The first offline reload showed a blank page because Vite’s cached scripts varied by request headers. The service worker now ignores that variation for cached shell assets on network failure. The first build found a missing storage error mapping. Strict types also identified an IndexedDB buffer mismatch. Added the mapping and an explicit snapshot byte copy.
+- **Checks.** `pnpm check` passed formatting, lint, dependency rules, builds, strict types and 94 tests. All nine local suites passed in a serial run of `pnpm exec tsx --test --test-concurrency=1 tests/*.integration.ts`. After adding the database restart, concurrent compaction and generation header tests and refining the service worker, reran `pnpm check` and the history, board and workspace suites successfully. The browser tests used Vite on loopback. The production bundle built locally.
+
 ## Next session
 
-Start [Phase 8](TASKS.md#phase-8-realtime-collaboration) with authenticated presence and disconnect cleanup. Then test the gated evaluation routes and independent clients.
+Continue [Phase 8](TASKS.md#phase-8-realtime-collaboration) on a chosen deployment when the owner approves publication. The next local work is [Phase 10 comments](TASKS.md#phase-10-comments).
 
 For future entries, include date, commit, environment, completed task, command or scenario, observed outcome, remaining issue and next step. Keep local and deployed evidence separate.

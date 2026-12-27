@@ -162,3 +162,50 @@ export const shareLinks = pgTable(
     check('link_digest', sql`${t.digest} ~ '^[0-9a-f]{64}$'`),
   ],
 )
+
+// Keep request identity even when the binary update has been compacted.
+export const receipts = pgTable(
+  'receipts',
+  {
+    boardId: uuid('board_id')
+      .notNull()
+      .references(() => boards.id),
+    generation: integer('generation').notNull(),
+    operationId: uuid('operation_id').notNull(),
+    actorId: uuid('actor_id')
+      .notNull()
+      .references(() => users.id),
+    origin: text('origin').notNull(),
+    requestKey: text('request_key'),
+  },
+  (t) => [primaryKey({ columns: [t.boardId, t.operationId] })],
+)
+
+function snapshotColumns() {
+  return {
+    boardId: uuid('board_id')
+      .notNull()
+      .references(() => boards.id),
+    generation: integer('generation').notNull(),
+    sequence: integer('sequence').notNull(),
+    payload: binary('payload').notNull(),
+    checksum: text('checksum').notNull(),
+  }
+}
+export const versions = pgTable(
+  'versions',
+  {
+    id: id(),
+    ...snapshotColumns(),
+    label: text('label').notNull(),
+    actorId: uuid('actor_id')
+      .notNull()
+      .references(() => users.id),
+    createdAt: createdAt(),
+  },
+  (t) => [index('versions_by_board').on(t.boardId, t.createdAt)],
+)
+
+export const checkpoints = pgTable('checkpoints', snapshotColumns(), (t) => [
+  primaryKey({ columns: [t.boardId, t.generation, t.sequence] }),
+])

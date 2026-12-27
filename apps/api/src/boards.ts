@@ -1,12 +1,19 @@
 import type { FastifyInstance, FastifyRequest, FastifyReply } from 'fastify'
 
 // The sync service owns the only mutable document. REST never writes a parallel copy.
-export function registerBoards(app: FastifyInstance, port: number, demo: boolean) {
+export function registerBoards(
+  app: FastifyInstance,
+  port: number,
+  demo: boolean,
+  evaluation = false,
+) {
   app.route({ method: ['GET', 'POST', 'PATCH'], url: '/api/boards/*', handler: forward })
   if (demo) app.post('/api/demo/session', forward)
   async function forward(request: FastifyRequest, reply: FastifyReply) {
+    if (!evaluation && /^Bearer eval_/i.test(request.headers.authorization ?? ''))
+      return reply.code(401).send({ error: 'UNAUTHORIZED' })
     const headers = new Headers()
-    for (const name of ['authorization', 'idempotency-key']) {
+    for (const name of ['authorization', 'idempotency-key', 'x-board-generation']) {
       const value = request.headers[name]
       if (typeof value === 'string') headers.set(name, value)
     }

@@ -27,19 +27,23 @@ export async function withServers(
     restart: () => Promise<void>,
     stopSync: () => Promise<void>,
   ) => Promise<void>,
-  mode: 'demo' | 'accounts' = 'demo',
+  mode: 'demo' | 'accounts' | 'evaluation' = 'demo',
+  proxy = false,
+  publicOrigin?: string,
 ) {
   const syncPort = await freePort()
   const apiPort = await freePort()
   const webPort = await freePort()
   const env = {
     ...process.env,
+    EVAL_ENABLED: String(mode === 'evaluation'),
+    TRUSTED_PROXIES: proxy ? '127.0.0.1' : '',
     API_PORT: String(apiPort),
     SYNC_PORT: String(syncPort),
     DATABASE_URL: database,
     MIRRO_DEMO: String(mode === 'demo'),
-    MIRRO_AUTH: String(mode === 'accounts'),
-    PUBLIC_ORIGIN: 'http://127.0.0.1:' + webPort,
+    MIRRO_AUTH: String(mode !== 'demo'),
+    PUBLIC_ORIGIN: publicOrigin ?? 'http://127.0.0.1:' + webPort,
     NODE_ENV: 'test',
   }
   const children: ChildProcess[] = []

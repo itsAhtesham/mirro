@@ -21,6 +21,7 @@ export async function submitCreation(
   board: string,
   token: string,
   request: ReturnType<typeof createRequest>,
+  generation?: number,
 ) {
   try {
     const response = await fetch(`/api/boards/${board}/objects`, {
@@ -29,6 +30,7 @@ export async function submitCreation(
         'content-type': 'application/json',
         authorization: 'Bearer ' + token,
         'idempotency-key': request.id,
+        ...(generation ? { 'x-board-generation': String(generation) } : {}),
       },
       body: request.body,
       signal: AbortSignal.timeout(requestTimeoutMs),

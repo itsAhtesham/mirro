@@ -1,4 +1,4 @@
-import { sessionToken, role } from '@mirro/shared'
+import { evalToken, sessionToken, role } from '@mirro/shared'
 import { z } from 'zod'
 
 export const textLimit = 4096
@@ -61,8 +61,21 @@ export const notePatch = boardPatch.refine(({ text }) => !text || text.length <=
 export type Note = z.infer<typeof storedObject>
 export type Patch = z.infer<typeof notePatch>
 
+export const cursorPoint = z.strictObject({ x: coordinate, y: coordinate })
+export type CursorPoint = z.infer<typeof cursorPoint>
+const peer = z.strictObject({
+  id: z.uuid(),
+  name: z.string().min(1).max(128),
+  point: cursorPoint.nullable(),
+})
+export type Peer = z.infer<typeof peer>
 export const clientMessage = z.discriminatedUnion('kind', [
-  z.strictObject({ kind: z.literal('join'), token: z.union([sessionToken, z.uuid()]) }),
+  z.strictObject({ kind: z.literal('cursor'), point: cursorPoint.nullable() }),
+  z.strictObject({
+    kind: z.literal('join'),
+    presence: z.boolean().optional(),
+    token: z.union([sessionToken, evalToken, z.uuid()]),
+  }),
   z.strictObject({
     kind: z.literal('edit'),
     id: operationId,
@@ -71,6 +84,8 @@ export const clientMessage = z.discriminatedUnion('kind', [
   }),
 ])
 export const serverMessage = z.discriminatedUnion('kind', [
+  z.strictObject({ kind: z.literal('peer'), peer }),
+  z.strictObject({ kind: z.literal('leave'), id: z.uuid() }),
   z.strictObject({
     kind: z.literal('state'),
     generation: z.int().positive(),
@@ -82,3 +97,45 @@ export const serverMessage = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('error'), code: z.string() }),
 ])
 export type ServerMessage = z.infer<typeof serverMessage>
+
+export const versionInput = z.strictObject({
+  label: z
+    .string()
+    .trim()
+    .min(1)
+    .max(80)
+    .refine((label) => !label.includes('\0')),
+})
+export const versionSummary = z.strictObject({
+  id: objectId,
+  label: z.string(),
+  createdAt: z.iso.datetime(),
+  generation: z.int().positive(),
+  sequence: z.int().nonnegative(),
+  actorId: objectId,
+})
+export type VersionSummary = z.infer<typeof versionSummary>
+
+export const savedReplica = z
+  .strictObject({
+    generation: z.int().positive(),
+    role,
+    snapshot: z.instanceof(Uint8Array),
+    pending: z.array(
+      z.tuple([operationId, z.strictObject({ frame: z.string(), ids: z.array(objectId) })]),
+    ),
+    draft: z.array(boardObject),
+  })
+  .refine((value) =>
+    value.pending.every(([id, edit]) => {
+      try {
+        const message = clientMessage.parse(JSON.parse(edit.frame))
+        return (
+          message.kind === 'edit' && message.id === id && message.generation === value.generation
+        )
+      } catch {
+        return false
+      }
+    }),
+  )
+export type SavedReplica = z.infer<typeof savedReplica>

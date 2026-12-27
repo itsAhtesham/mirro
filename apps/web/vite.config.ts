@@ -5,7 +5,17 @@ export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, '../..', ['API_PORT', 'SYNC_PORT'])
   return {
     plugins: [react()],
+    build: {
+      rollupOptions: {
+        input: { index: 'index.html', offline: 'offline.ts' },
+        output: {
+          entryFileNames: (chunk) =>
+            chunk.name === 'offline' ? 'offline.js' : 'assets/[name]-[hash].js',
+        },
+      },
+    },
     define: {
+      'import.meta.env.VITE_EVALUATION': JSON.stringify(process.env.EVAL_ENABLED === 'true'),
       'import.meta.env.VITE_ACCOUNTS': JSON.stringify(
         process.env.MIRRO_AUTH === 'true' || mode === 'production',
       ),

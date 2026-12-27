@@ -2,6 +2,12 @@
 
 The screenshots show the contest portal. They specify capabilities and leave the product layout open. This is a proposed interface for Mirro.
 
+## Phase 9 recovery controls
+
+**Saving** shows how many edits await acknowledgement. **Live** means the queue is clear. **Offline** reports pending edits and local storage progress. If storage or the shell is unavailable, keep this tab open. After a role change or restore, expand **Unsaved draft** in the footer to copy affected text or download object details.
+
+Open **Versions** on a connected account board. Select a saved name to inspect text, types, positions and dimensions. Owners and editors can save a named version. Owners can restore after confirming the reconnect and backup. Other board members can inspect history.
+
 ## Main flows
 
 | Surface | Primary actions | Important states |

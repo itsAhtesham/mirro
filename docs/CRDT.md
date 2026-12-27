@@ -1,6 +1,6 @@
 # Collaboration and undo design
 
-The brief requires conflict-free realtime editing, offline merge, per-user undo and shared undoable AI changes. The local prototype covers drawing, personal undo and reconnect. Persistent offline storage and shared AI undo remain proposals.
+The brief requires conflict-free realtime editing, offline merge, per-user undo and shared undoable AI changes. The local implementation covers drawing, personal undo, offline reload and generation changes. Shared AI undo is planned.
 
 ## Phase 3 prototype
 
@@ -11,9 +11,13 @@ We chose a small [ws adapter](../apps/sync/src/sockets.ts) so the [writer](../ap
 1. Check the actor's role, generation for socket edits and any previous receipt. Create notes through REST. Socket edits may change existing notes.
 2. Apply the proposed change to a copy. Reject incomplete updates, foreign roots, replaced objects or text, formatting and invalid field values.
 3. Append the update in PostgreSQL with the expected head, generation and writer fence. The transaction rechecks membership. Only after commit does the writer replace the live document, broadcast to current members and acknowledge the sender.
-4. On reconnect the [browser](../apps/web/src/board/client.ts) merges the full server state and resends unacknowledged edits in order. Temporary failures trigger retries after 0.5, 1, 2, 4, 8 and then 10 seconds. Permission denial or a changed generation stops replay. Copy unsaved text before leaving the tab.
+4. On reconnect the [browser](../apps/web/src/board/client.ts) merges the full server state and resends unacknowledged edits in order. Temporary failures trigger retries after 0.5, 1, 2, 4, 8 and then 10 seconds. Permission denial or a changed generation stops replay. Copy a rejected draft before discarding it.
 
-Copying the document on every edit and replaying the entire log at startup keeps the validation boundary easy to inspect. Measure both costs before scaling. The sections below describe the proposed extension to more tools, persistent caches, snapshots and undo.
+## Phase 9 offline recovery
+
+The [client](../apps/web/src/board/client.ts) stores a Yjs snapshot, role, generation, draft and ordered pending operation IDs and frames together in [IndexedDB](../apps/web/src/board/offline.ts). The key includes the account, board, tab and generation. A per-tab session storage marker allows a same-tab reload during a network outage. Credentials stay out of these records. The [service worker](../apps/web/offline.ts) caches the application shell. API responses bypass that cache. The disposable demo uses a role scope. Evaluation tokens stay in memory and evaluation boards skip offline storage.
+
+An offline reload opens a local replica. Reconnection checks the active account and board access before replay. A server state with a new generation or lost edit rights replaces the optimistic document and clears its history. The browser separates affected objects into a recoverable draft before clearing the queue. Restoring a version starts a fresh Yjs document, even if its object IDs and text resemble the previous one. The browser can edit existing objects offline. Creation uses the online REST route.
 
 ## Phase 3.1 editing rules
 
@@ -23,11 +27,15 @@ The focused [textarea](../apps/web/src/board/sticky.tsx) records both selection 
 
 ## Phase 5 live roles
 
-The socket state frame carries the current role. A downgrade to commenter or viewer keeps the read subscription. If a new state arrives with pending edits and no write access, the [client](../apps/web/src/board/client.ts) retains a copy of the affected notes for text recovery, clears the send queue and opens the committed snapshot in a fresh Yjs document. Merging the snapshot directly into the optimistic replica would leave rejected local edits visible. The recovery text is available only in that tab. The server independently checks every write.
+The socket state frame carries the current role. A downgrade to commenter or viewer keeps the read subscription. If a new state arrives with pending edits and no write access, the [client](../apps/web/src/board/client.ts) retains a copy of the affected notes for text recovery, clears the send queue and opens the committed snapshot in a fresh Yjs document. Merging the snapshot directly into the optimistic replica would leave rejected local edits visible. IndexedDB retains the draft across reloads in the same tab. The server independently checks every write.
 
 ## Phase 7 geometry
 
 A frame groups objects by full containment at the beginning of a move. A set of IDs prevents a selected child from moving twice. A [connector](../packages/crdt/src/drawing.ts) stores both endpoint IDs. The reader and the preview compute the line from the current shape outlines. Moving either end only writes the affected shape. The server rejects socket changes to type, endpoint IDs and shared text identity.
+
+## Phase 8 presence
+
+The [socket](../apps/sync/src/sockets.ts) subscribes to [presence](../apps/sync/src/presence.ts) after the writer authorizes the board and sends state. A random connection ID distinguishes tabs sharing a credential. The room uses the authorized writer as its key, so a new board generation starts separately. The browser sends board coordinates, and each receiver uses its own camera to position the label. The client keeps the latest motion for a 50 ms tick. Null clears the pointer immediately. Close, heartbeat failure and expiry remove the connection. Cursor messages never reach Yjs, PostgreSQL, offline replay or personal history. Multi-writer relay remains separate work.
 
 ## Document shape
 

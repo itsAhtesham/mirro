@@ -14,7 +14,7 @@ Use `pnpm dev:auth` for local accounts. The [authentication routes](../apps/api/
 
 Registration and login return `{token, expiresAt, user: {id, email, displayName}, board}`. The board field can be null on login and restore. Membership determines which boards the dashboard shows. The [shared schemas](../packages/shared/src/auth.ts) trim names and emails. Email uniqueness ignores case. Passwords preserve spaces and accept 15–128 Unicode code points. Invalid input returns 400, duplicate registration 409, invalid credentials 401 and throttled requests 429.
 
-Send `Authorization: Bearer <token>` to protected HTTP routes. For `/sync/{board_id}`, the browser origin must match `PUBLIC_ORIGIN`. Send the token in the first JSON message with `kind` set to `join`. Sync checks sessions before sending state and again on operations and broadcasts. An idle socket opened elsewhere detects logout on its next operation or broadcast, or closes at expiry. Keep bearer credentials out of URLs.
+Send `Authorization: Bearer <token>` to protected HTTP routes. For `/sync/{board_id}`, the browser origin must match `PUBLIC_ORIGIN`. Send the token in the first JSON message with `kind` set to `join`. Sync checks sessions before sending state and again on operations and broadcasts. Presence subscribers also recheck the session and board membership every three seconds. The expiry timer still applies to every authenticated socket. Keep bearer credentials out of URLs.
 
 Browser registration and login from `PUBLIC_ORIGIN` also set a host-only `HttpOnly`, `SameSite=Strict` cookie scoped to `/api/auth`. Use HTTPS in production. The cookie has `Secure` in production or on HTTPS. Only restore authenticates by cookie. It requires the configured origin and rechecks the session in PostgreSQL. Logout revokes the bearer session and clears a matching cookie.
 
@@ -37,7 +37,7 @@ The browser places the invitation in a URL fragment and sends it in the acceptan
 
 ## Local board demo · Phases 3–7
 
-Only `pnpm dev:board` enables the demo in the standard development commands. It uses the first seeded board and lets anyone on the local demo choose a test role. Keep the demo private. The evaluation surface below remains planned for Phase 8.
+Only `pnpm dev:board` enables the demo in the standard development commands. It uses the first seeded board and lets anyone on the local demo choose a test role. Keep the demo private.
 
 - Send a JSON string (`"owner"`, `"editor"` or `"viewer"`) to `POST /api/demo/session`. It returns `{board, token}`. Restarting sync replaces these temporary tokens.
 - Send `Authorization: Bearer <token>` to `GET /api/boards/{board_id}/objects`. Owners and editors can POST any of the six types to that path or PATCH fields at `/api/boards/{board_id}/objects/{id}`. See the [input schemas](../packages/crdt/src/protocol.ts). An optional UUID `Idempotency-Key` identifies a retry and becomes the object ID on creation. Reusing a key with another actor, command or payload returns 409.
@@ -49,10 +49,19 @@ The demo normalizes object and operation UUIDs to lowercase before lookup and re
 
 All six types accept the common creation fields. Coordinates give the centre. Input dimensions use the existing 80–2,000 range. A connector can also provide `from` and `to` UUIDs for two distinct visible objects on this board. Both must be present together. A connector cannot target another connector. Omitting both creates a free line. GET computes attached line bounds from the current endpoints, so a horizontal or vertical span can be zero. PATCH can change labels and free geometry. Endpoint references are fixed at creation. The local writer checks access before resolving a reference.
 
+## Local evaluation and presence
+
+Set `EVAL_ENABLED=true` in account mode in the API and sync processes. Set it when starting or building the web app to include the join screen. With the flag off the API returns 404 for session creation and sync refuses evaluation tokens. Signed-in accounts retain their ordinary board endpoints. The original local demo stays separate.
+
+An empty POST to `/api/eval/session` provisions an isolated board, four passwordless users and four opaque hour-long sessions in one PostgreSQL transaction. The response contains only the five fields below and uses `Cache-Control: no-store`. The API permits 60 session requests per client IP per minute in one process. Evaluation tokens use a distinct prefix. Account login and workspace endpoints accept ordinary sessions. Owner and editor may mutate objects. Commenter and viewer may read them and publish transient pointer positions. Evaluation users cannot administer memberships. A cross-board request fails even with an owner token.
+
+Open `/#eval/<board_id>` and enter the board token. The browser retains it in memory and sends it inside the socket join message. Leave or refresh to clear it. Keep it out of links and logs.
+
+To receive presence, set `presence: true` on `join`. The server sends a `peer` event containing `{id, name, point}` per remote tab. The name comes from the authenticated principal. Send `{"kind":"cursor","point":{"x":5,"y":15}}` in board coordinates or set `point` to null on pointer exit. Extra identity fields fail validation. The server sends `leave` with the connection ID when it closes. Presence never advances the board revision. The server rechecks idle access and pings for broken connections. One board writer owns each in-memory room.
 
 ## Required evaluation surface · S1–S2
 
-Keep paths and field names exact. Use an environment flag on the deployment. The proposed name is `EVAL_ENABLED`. Enable it for evaluation and isolate generated boards from regular users. Avoid extra login steps for the evaluator.
+Keep paths and field names exact. Enable `EVAL_ENABLED` for evaluation and isolate generated boards from regular users. Avoid extra login steps for the evaluator.
 
 ### POST /api/eval/session
 
@@ -104,7 +113,7 @@ All writes use the same CRDT as browser edits. Concurrent requests must appear l
 
 ## Permissions
 
-The screenshots require server enforcement and name the four roles. The specific grants below are product decisions. Phase 5 enforces board reads, object edits and access management. Discussions, versions, AI and presence are planned.
+The screenshots require server enforcement and name the four roles. The specific grants below are product decisions. Phase 5 enforces board reads, object edits and access management. Phase 8 adds presence for all four roles. Phase 9 adds named versions. Discussions and AI are planned.
 
 | Capability | Owner | Editor | Commenter | Viewer |
 | --- | --- | --- | --- | --- |
@@ -115,6 +124,19 @@ The screenshots require server enforcement and name the four roles. The specific
 
 Return 401 for missing or invalid credentials, 403 for a denied capability, 404 for unavailable resources, 400 for malformed input and 409 for stale generations or conflicting commands. Avoid leaking cross-board data. Recheck access on socket writes, background work and retries.
 
+## Board versions · Phase 9
+
+Use an authenticated board session. Every route checks membership on the requested board. Evaluation sessions cannot access history. A version summary includes `id`, `label`, `createdAt`, `generation`, `sequence` and `actorId`.
+
+| Method and board path | Access | Result |
+| --- | --- | --- |
+| GET `/api/boards/{id}/versions` | All board roles | 200 with a `versions` array, newest first |
+| POST `/api/boards/{id}/versions` | Owner or editor | Send `{label}` with 1–80 trimmed characters. Returns 201 with a summary |
+| GET `/api/boards/{id}/versions/{version_id}` | All board roles | 200 with the saved `objects` for preview |
+| POST `/api/boards/{id}/versions/{version_id}/restore` | Owner | Preserve the current board and return 200 with the new `generation` |
+
+Object POST and PATCH accept an optional `X-Board-Generation` header. The browser includes it on creation. A stale generation returns 409. Socket submissions always require the joined generation. A restore disconnects subscribers to force a fresh join.
+
 ## Proposed application routes
 
 The following future routes support the UI independently of the four evaluation calls.
@@ -123,7 +145,6 @@ The following future routes support the UI independently of the four evaluation 
 | --- | --- |
 | GET or POST /api/boards/{id}/threads | Read discussions or start one on an object |
 | POST /api/threads/{id}/comments, GET /api/notifications | Reply with mentions or read notifications |
-| GET or POST /api/boards/{id}/versions, POST /api/boards/{id}/versions/{version_id}/restore | List, save or restore a version |
 | POST /api/boards/{id}/ai/jobs, GET /api/ai/jobs/{job_id} | Start work and poll progress |
 | POST /api/boards/{id}/ai/actions/{action_id}/undo | Request one shared inverse edit |
 

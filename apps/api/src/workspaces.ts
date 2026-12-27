@@ -44,6 +44,7 @@ export function installWorkspaces(app: FastifyInstance, db: Database) {
         LINK_UNAVAILABLE: 404,
         ALREADY_MEMBER: 409,
         LAST_OWNER: 409,
+        VERSION_UNAVAILABLE: 404,
         STALE_BOARD_REVISION: 409,
         DUPLICATE_OPERATION: 409,
       }

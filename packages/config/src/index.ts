@@ -1,3 +1,4 @@
+import { isIP } from 'node:net'
 import { existsSync } from 'node:fs'
 import { loadEnvFile } from 'node:process'
 import { z } from 'zod'
@@ -33,4 +34,19 @@ export function appMode(env: NodeJS.ProcessEnv) {
     return 'demo'
   }
   return env.MIRRO_AUTH === 'true' || env.NODE_ENV === 'production' ? 'accounts' : 'preview'
+}
+
+export function evaluationEnabled(env: NodeJS.ProcessEnv) {
+  return appMode(env) === 'accounts' && env.EVAL_ENABLED === 'true'
+}
+
+// Only accept explicit upstream IPs. A proxy must overwrite X-Forwarded-For.
+export function trustedProxies(env: NodeJS.ProcessEnv) {
+  const entries =
+    env.TRUSTED_PROXIES?.split(',')
+      .map((value) => value.trim())
+      .filter(Boolean) ?? []
+  if (entries.some((address) => !isIP(address)))
+    throw new Error('TRUSTED_PROXIES must contain IP addresses')
+  return entries.length ? entries : false
 }

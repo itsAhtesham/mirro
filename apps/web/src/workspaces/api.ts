@@ -1,3 +1,4 @@
+import { versionSummary, boardObject } from '@mirro/crdt'
 import { boardInfo, workspace, boardAccess, issuedLink } from '@mirro/shared'
 
 function problem(status: number, code: unknown) {
@@ -48,6 +49,21 @@ export function workspaceApi(token: string, expired: () => void) {
     createBoard: async (id: string, title: string) =>
       boardInfo.parse(await send('workspaces/' + id + '/boards', 'POST', { title })),
     board: async (id: string) => boardInfo.parse(await send('boards/' + id)),
+    versions: async (id: string) => {
+      const result = await send('boards/' + id + '/versions')
+      if (!result || typeof result !== 'object' || !('versions' in result))
+        throw new Error('Version history unavailable')
+      return versionSummary.array().parse(result.versions)
+    },
+    preview: async (id: string, key: string) => {
+      const result = await send('boards/' + id + '/versions/' + key)
+      if (!result || typeof result !== 'object' || !('objects' in result))
+        throw new Error('Preview unavailable')
+      return boardObject.array().parse(result.objects)
+    },
+    save: (id: string, label: string) => send('boards/' + id + '/versions', 'POST', { label }),
+    restore: (id: string, key: string) =>
+      send('boards/' + id + '/versions/' + key + '/restore', 'POST'),
     access: async (id: string) => boardAccess.parse(await send('boards/' + id + '/access')),
     issue: async (id: string, role: string) =>
       issuedLink.parse(await send('boards/' + id + '/links', 'POST', { role })),

@@ -24,7 +24,15 @@ The caller must authenticate the actor and validate the update. The storage test
 
 The [third migration](../packages/database/migrations/0002_request_key.sql) adds a nullable `request_key` to preserve older rows. For new demo writes it holds a SHA-256 digest of the original socket bytes or the validated REST command. The [writer](../apps/sync/src/writer.ts) acknowledges a retry only when the operation ID, actor, kind and digest match a receipt. It checks current access first.
 
-[Replay](../packages/database/src/replay.ts) takes a shared board lock and checks that sequences in the active generation run from 1 to the recorded head. The writer rebuilds the document and receipts from these rows. Preserve receipts separately before compacting the log or switching generations in Phase 9.
+The [replay transaction](../packages/database/src/replay.ts) holds a shared lock while checking the active generation, selecting a checkpoint and verifying that every subsequent sequence through the recorded head is present.
+
+## Phase 9 checkpoints and versions
+
+The [migration](../packages/database/migrations/0005_nifty_venus.sql) copies the identity of each existing operation into a receipt. New updates and receipts commit together. This lets a retry survive pruning. The writer checks the actor, generation, origin and request fingerprint against the receipt. A changed head triggers fresh replay and one attempt to restage. A changed fence retires that writer and disconnects subscribers.
+
+The [writer](../apps/sync/src/writer.ts) captures a committed Yjs document every 32 updates. [Compaction](../packages/database/src/versions.ts) verifies the fence and generation under the board lock. A checkpoint through N remains valid when later edits have advanced the head. The transaction retains the previous verified checkpoint and all subsequent updates. Replay can use that complete tail if the newest checksum fails. At initial generation one, the empty document is also a valid base. If replay cannot establish a complete chain it stops.
+
+Each named version has its own binary snapshot, checksum, label, author, generation, sequence and timestamp. Save and restore lock the board, grant and account session, then compare the full revision. Restore inserts a **Before restore** backup, writes a sequence-zero checkpoint in the next generation, advances the fence and switches the board head atomically. Workspace membership stays in place. The writer disconnects peers so that each joins the new generation. Receipts, versions and earlier generations currently have no expiry policy.
 
 ## Phase 2.1 storage rules
 

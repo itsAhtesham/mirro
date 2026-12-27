@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto'
 import { and, eq, gt, sql } from 'drizzle-orm'
 import type { Database } from './client.js'
-import { sessions } from './schema.js'
+import { sessions, users } from './schema.js'
 import { StorageError } from './errors.js'
 
 export function digestToken(token: string) {
@@ -14,8 +14,13 @@ function active(digest: string) {
 
 export async function resolveSession(db: Database, digest: string) {
   const [session] = await db
-    .select({ userId: sessions.userId, expiresAt: sessions.expiresAt })
+    .select({
+      userId: sessions.userId,
+      expiresAt: sessions.expiresAt,
+      displayName: users.displayName,
+    })
     .from(sessions)
+    .innerJoin(users, eq(users.id, sessions.userId))
     .where(active(digest))
   return session
 }

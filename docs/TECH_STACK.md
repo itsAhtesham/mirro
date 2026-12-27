@@ -14,7 +14,7 @@ The scaffold uses pnpm workspaces, React, Vite, Fastify and Zod. The database pa
 | Web | React, Vite, Tailwind CSS, shadcn/ui | Compose the workspace shell, dialogs and controls. Verify keyboard focus and accessible menus. |
 | Canvas | Transformed HTML scene and SVG connectors | Keep native text selection and Yjs anchors across the six drawing types. SVG projects attached lines from object bounds. Measure redraw and pan cost at 2,000 objects in Phase 12. |
 | Local UI | React state for the board viewport, tool and selection | These values belong to one tab. Verify that a second browser opens with its own view. |
-| Collaboration | Yjs and ws, proposed IndexedDB via y-indexeddb | The [local adapter](CRDT.md#phase-3-prototype) gives the writer control over admission, persistence and delivery. Test persistent offline storage in Phase 9. |
+| Collaboration | Yjs, ws, IndexedDB and a service worker | The [browser cache](../apps/web/src/board/offline.ts) commits the snapshot, generation and pending operations together. The writer rechecks permission before replay. |
 | API | Node.js, Fastify, Zod | Reuse validated request schemas. Assert exact evaluation payloads in contract tests. |
 | Identity | Argon2id via @node-rs/argon2, opaque PostgreSQL sessions, Fastify rate limiting | Verify expiry and logout on HTTP and existing sockets. Evaluation sessions follow in Phase 8. |
 | Storage | PostgreSQL and Drizzle ORM | Couple update appends, sequence checks and undo records transactionally. Test migrations and snapshot replay. |

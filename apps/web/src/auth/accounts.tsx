@@ -1,6 +1,8 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { minimumPasswordLength, maximumPasswordLength, type AccountSession } from '@mirro/shared'
 import { MirroMark } from '@mirro/ui'
+import { BoardScreen } from '../board/board-screen.js'
+import { offlineIdentity, forgetBoards } from '../board/offline.js'
 import { Home } from '../workspaces/home.js'
 import { restore, signIn, signOut } from './api.js'
 import './style.css'
@@ -16,7 +18,10 @@ export function Accounts() {
     let active = true
     restore()
       .then((saved) => {
-        if (active) setSession(saved)
+        if (active) {
+          if (!saved) forgetBoards()
+          setSession(saved)
+        }
       })
       .catch(() => {
         if (active) setError('Could not check your session. Please try signing in.')
@@ -29,6 +34,7 @@ export function Accounts() {
     }
   }, [])
   function clearSession() {
+    forgetBoards()
     history.replaceState(null, '', location.pathname)
     setSession(undefined)
     setRegister(false)
@@ -51,6 +57,10 @@ export function Accounts() {
   }
   const submitLabel = register ? 'Create account' : 'Sign in'
   if (checking) return <main>Opening Mirro…</main>
+  if (!session && error && !navigator.onLine) {
+    const identity = offlineIdentity()
+    if (identity) return <BoardScreen identity={identity} />
+  }
   if (session) return <Home session={session} signOut={logout} expired={clearSession} />
 
   return (
