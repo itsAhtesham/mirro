@@ -48,6 +48,7 @@ type Props = {
   onSticky: () => void
   notes: Note[]
   editable: boolean
+  pickObject?: ((id: string) => void) | undefined
   children: ReactNode
   view: Camera
   setView: Dispatch<SetStateAction<Camera>>
@@ -85,6 +86,7 @@ export function Canvas({
   notes,
   editable,
   children,
+  pickObject,
   view,
   setView,
 }: Props) {
@@ -154,6 +156,13 @@ export function Canvas({
     if (!(target instanceof Element)) return
     const noteId = target.closest('[data-note]')?.getAttribute('data-note')
     const note = noteId && notes.find((n) => n.id === noteId)
+    if (pickObject && note && event.button === 0) {
+      event.preventDefault()
+      choose()
+      select([note.id])
+      pickObject(note.id)
+      return
+    }
     const corner = target.closest('[data-corner]')?.getAttribute('data-corner')
     const pan = panning || event.button === 1 || (event.pointerType === 'touch' && !note && !tool)
     if (event.pointerType === 'touch') {

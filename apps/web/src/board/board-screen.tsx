@@ -1,3 +1,5 @@
+import { useDiscussion } from './discussion.js'
+import { Notifications } from '../workspaces/notifications.js'
 import type { Drawing } from './requests.js'
 import { useEffect, useState } from 'react'
 import type { AccountSession, DemoRole } from '@mirro/shared'
@@ -16,6 +18,8 @@ type Props =
   | {
       identity: AccountSession & { board: string }
       title: string
+      focusThread: string | undefined
+      focusComment: string | undefined
       back: () => void
       signOut: () => Promise<boolean>
     }
@@ -41,10 +45,24 @@ export function BoardScreen(props: Props) {
   const [versions, setVersions] = useState(false)
   const [share, setShare] = useState(false)
   const [api] = useState(() =>
-    typeof identity === 'string' || 'offlineUser' in identity || 'evaluation' in identity
+    typeof identity === 'string' || 'offlineUser' in identity
       ? null
       : workspaceApi(identity.token, () => client.expire()),
   )
+  const boardId = demo ? '' : identity.board
+  const discussion = useDiscussion({
+    api,
+    board: boardId,
+    role: view.role ?? null,
+    live: view.status === 'Live' || view.status === 'Saving',
+    notes: view.notes,
+    view: viewport,
+    setView: setViewport,
+    focus:
+      'focusThread' in props && props.focusThread
+        ? { threadId: props.focusThread, commentId: props.focusComment }
+        : undefined,
+  })
   const [adding, setAdding] = useState(false)
   const [creation, setCreation] = useState<'created' | 'retry' | 'denied'>('created')
   useEffect(() => {
@@ -158,7 +176,11 @@ export function BoardScreen(props: Props) {
           {view.pending > 0 && ` · ${view.pending} pending`}
         </output>
         {!demo && view.role && <span className="board-role">{view.role}</span>}
-        {api && !demo && view.role && view.status === 'Live' && (
+        {discussion?.toggle}
+        {discussion && api && (
+          <Notifications api={api} board={boardId} open={(item) => discussion.show(item)} />
+        )}
+        {api && !demo && !('evaluation' in identity) && view.role && view.status === 'Live' && (
           <>
             <button className="plain" onClick={() => setVersions(true)}>
               Versions
@@ -173,14 +195,23 @@ export function BoardScreen(props: Props) {
             )}
           </>
         )}
-        {api && view.role === 'owner' && view.status === 'Live' && (
-          <button className="primary" onClick={() => setShare(true)}>
-            Share
-          </button>
-        )}
-        {!demo && api && share && view.role === 'owner' && view.status !== 'Expired' && (
-          <Share api={api} id={identity.board} close={() => setShare(false)} />
-        )}
+        {api &&
+          !demo &&
+          !('evaluation' in identity) &&
+          view.role === 'owner' &&
+          view.status === 'Live' && (
+            <button className="primary" onClick={() => setShare(true)}>
+              Share
+            </button>
+          )}
+        {!demo &&
+          !('evaluation' in identity) &&
+          api &&
+          share &&
+          view.role === 'owner' &&
+          view.status !== 'Expired' && (
+            <Share api={api} id={identity.board} close={() => setShare(false)} />
+          )}
         <span className="identity">
           {demo
             ? identity
@@ -219,11 +250,13 @@ export function BoardScreen(props: Props) {
         onSticky={() => void add()}
         canUndo={view.canUndo && !adding && creation !== 'retry'}
         canRedo={view.canRedo && !adding && creation !== 'retry'}
+        pickObject={discussion?.pick}
         notes={view.notes}
         editable={view.editable && !signingOut}
         view={viewport}
         setView={setViewport}
       >
+        {discussion?.pins}
         {view.notes.length === 0 && (
           <div className="empty-board">
             <h2>{view.status === 'Connecting' ? 'Joining board…' : 'A blank canvas'}</h2>
@@ -235,6 +268,7 @@ export function BoardScreen(props: Props) {
           </div>
         )}
       </Canvas>
+      {discussion?.panel}
       <div className="board-footer">
         {view.status === 'Expired' && (
           <span role="alert">
@@ -244,7 +278,9 @@ export function BoardScreen(props: Props) {
         {view.status === 'Rejected' && !view.draft.length && (
           <span role="alert">Edit rejected. Copy unsaved text before reloading.</span>
         )}
-        {!view.editable && view.status === 'Live' && <span>View only</span>}
+        {!view.editable && view.status === 'Live' && (
+          <span>{view.role === 'commenter' ? 'Can comment' : 'View only'}</span>
+        )}
         {view.draft.length > 0 && (
           <details className="draft">
             <summary>Unsaved draft · kept out of the shared board</summary>

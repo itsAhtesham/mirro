@@ -67,6 +67,8 @@ export function Home({ session, signOut, expired }: Props) {
         key={board.id}
         identity={{ ...session, board: board.id }}
         title={board.title}
+        focusThread={resourceId.safeParse(params.get('thread')).data}
+        focusComment={resourceId.safeParse(params.get('comment')).data}
         signOut={signOut}
         back={() => {
           setBoard(undefined)

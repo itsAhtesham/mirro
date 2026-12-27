@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import type { AccountSession, BoardInfo, Workspace } from '@mirro/shared'
 import { MirroMark } from '@mirro/ui'
+import { Notifications } from './notifications.js'
 import { Dialog } from './dialog.js'
 import { message, type WorkspaceApi } from './api.js'
 
@@ -68,6 +69,13 @@ export function Dashboard({ api, user, selected, choose, open, signOut }: Props)
           Mirro
         </div>
         <span>{user.displayName}</span>
+        <Notifications
+          api={api}
+          open={(item) => {
+            location.hash =
+              'board=' + item.boardId + '&thread=' + item.threadId + '&comment=' + item.commentId
+          }}
+        />
         <button className="logout" disabled={busy} onClick={logout}>
           Sign out
         </button>

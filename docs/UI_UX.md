@@ -40,6 +40,10 @@ Use Undo and Redo in the toolbar, or Ctrl/Cmd+Z and Ctrl/Cmd+Shift+Z on the canv
 
 Show the current role beside Share. Follow the [proposed access matrix](API.md). Hide unauthorized editing actions and enforce the same restrictions on the server. Owners can choose a role and revoke a share link. A commenter can pin a thread to an object, reply and mention an authorized teammate. Opening a notification focuses the object or displays its detached thread if deleted.
 
+The local board places **Comments** in the header. Open **New thread** and click an existing object or select it by name. The canvas intercepts that click before any drag starts. A numbered pin groups threads about that object. **All threads** includes discussions whose object is missing. Owners, editors and commenters see a composer. Viewers see the existing discussion and a read-only status.
+
+Choose a board member using the @ picker. The chip binds the member’s ID even when two names match. The workspace inbox spans accessible boards. The board inbox filters to the current board. Opening a mention marks it read, centres the camera and highlights the exact post. A missing object uses its creation coordinates for orientation.
+
 ## AI flow · M6
 
 Offer “Cluster selected notes” when stickies are selected, “Create diagram” with a text prompt and “Summarise board” for the whole board. Keep the canvas interactive during jobs. Show progress, failures and retry in the side panel. On success, provide “View result” and a distinct “Undo AI action” for authorized editors. Explain conflicts before removing later edits.

@@ -10,6 +10,8 @@ Phase 4 adds an account mode. The API creates one private workspace and board du
 
 Phase 5 adds a [dashboard](../apps/web/src/workspaces/dashboard.tsx). The API handles workspace creation, board lists and invitation acceptance in session-checked transactions. It forwards member role changes to the same sync process as board edits. The writer orders permission changes with joins and edits, then sends a fresh state to every connected session of the affected member. This assumes one active writer per board.
 
+In Phase 10 the API forwards thread creation to the [board writer](../apps/sync/src/writer.ts). The writer checks the actual visible object before saving its ID and coordinates. The API serves replies, current-member mention suggestions and the inbox through [transactional discussion storage](../packages/database/src/discussion.ts). Both paths use the same posting rules. Commenting never appends a canvas update. A five-second browser refresh makes new pins, replies and mentions visible to other participants.
+
 ```text
 Browser ── HTTPS ── API ─────────────── PostgreSQL (access, comments, jobs)
    │                 │                         ▲

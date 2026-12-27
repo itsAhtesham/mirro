@@ -1,9 +1,23 @@
 import { versionSummary, boardObject } from '@mirro/crdt'
-import { boardInfo, workspace, boardAccess, issuedLink } from '@mirro/shared'
+import {
+  commentReceipt,
+  type CommentInput,
+  discussion,
+  inboxItem,
+  boardInfo,
+  workspace,
+  boardAccess,
+  issuedLink,
+} from '@mirro/shared'
 
 function problem(status: number, code: unknown) {
   if (status === 401) return 'Your session ended. Sign in again.'
   if (status === 403) return 'You don’t have permission for this action.'
+  if (code === 'MENTION_UNAVAILABLE') return 'Choose someone who still has access to this board.'
+  if (code === 'DISCUSSION_UNAVAILABLE')
+    return 'The object or discussion is unavailable. Refresh the board.'
+  if (code === 'DUPLICATE_OPERATION')
+    return 'That comment was already submitted with different details.'
   if (status === 404) return 'This invitation has expired, been revoked or already been used.'
   if (code === 'LAST_OWNER') return 'Make someone else an owner first.'
   if (code === 'ALREADY_MEMBER')
@@ -64,6 +78,22 @@ export function workspaceApi(token: string, expired: () => void) {
     save: (id: string, label: string) => send('boards/' + id + '/versions', 'POST', { label }),
     restore: (id: string, key: string) =>
       send('boards/' + id + '/versions/' + key + '/restore', 'POST'),
+    discussion: async (id: string) => discussion.parse(await send('boards/' + id + '/threads')),
+    comment: async (
+      target: { objectId: string; board: string } | { threadId: string },
+      input: CommentInput,
+    ) => {
+      const response =
+        'threadId' in target
+          ? await send('threads/' + target.threadId + '/comments', 'POST', input)
+          : await send('boards/' + target.board + '/threads', 'POST', {
+              ...input,
+              objectId: target.objectId,
+            })
+      return commentReceipt.parse(response)
+    },
+    inbox: async () => inboxItem.array().parse(await send('notifications')),
+    readMention: (id: string) => send('notifications/' + id, 'PATCH'),
     access: async (id: string) => boardAccess.parse(await send('boards/' + id + '/access')),
     issue: async (id: string, role: string) =>
       issuedLink.parse(await send('boards/' + id + '/links', 'POST', { role })),

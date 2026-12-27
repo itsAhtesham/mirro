@@ -209,3 +209,57 @@ export const versions = pgTable(
 export const checkpoints = pgTable('checkpoints', snapshotColumns(), (t) => [
   primaryKey({ columns: [t.boardId, t.generation, t.sequence] }),
 ])
+
+// Objects live inside Yjs. A restore may temporarily detach a discussion.
+export const threads = pgTable(
+  'threads',
+  {
+    id: id(),
+    boardId: uuid('board_id')
+      .notNull()
+      .references(() => boards.id),
+    objectId: uuid('object_id').notNull(),
+    objectType: text('object_type').notNull(),
+    x: integer('x').notNull(),
+    y: integer('y').notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [index('threads_by_object').on(t.boardId, t.objectId)],
+)
+
+export const comments = pgTable(
+  'comments',
+  {
+    id: id(),
+    threadId: uuid('thread_id')
+      .notNull()
+      .references(() => threads.id),
+    authorId: uuid('author_id')
+      .notNull()
+      .references(() => users.id),
+    body: text('body').notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    index('comments_by_thread').on(t.threadId, t.createdAt),
+    check('comment_length', sql`length(${t.body}) between 1 and 2000`),
+  ],
+)
+
+// A mention is the inbox event. One row per recipient and post limits retries.
+export const notifications = pgTable(
+  'notifications',
+  {
+    commentId: uuid('comment_id')
+      .notNull()
+      .references(() => comments.id),
+    recipientId: uuid('recipient_id')
+      .notNull()
+      .references(() => users.id),
+    readAt: timestamp('read_at', { withTimezone: true }),
+  },
+  (t) => [
+    primaryKey({ columns: [t.commentId, t.recipientId] }),
+    index('inbox_by_recipient').on(t.recipientId, t.readAt),
+  ],
+)

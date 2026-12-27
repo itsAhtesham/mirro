@@ -1,6 +1,6 @@
 # Project status
 
-**27 December 2026 · Phase 9 verified locally.** Offline reload and restorable board history passed local recovery checks. The owner chose local verification. Phase 8 deployment and public proxy checks remain open.
+**27 December 2026 · Phase 10 verified locally.** Comments, replies, pins and notifications passed local browser checks. Publication and the two Phase 8 deployment checks remain paused at the owner’s request.
 
 ## Documentation review
 
@@ -163,8 +163,22 @@ Local working tree after `71a06a8` with Phase 8 changes present. Tests used Node
 - **Corrections.** The first offline reload showed a blank page because Vite’s cached scripts varied by request headers. The service worker now ignores that variation for cached shell assets on network failure. The first build found a missing storage error mapping. Strict types also identified an IndexedDB buffer mismatch. Added the mapping and an explicit snapshot byte copy.
 - **Checks.** `pnpm check` passed formatting, lint, dependency rules, builds, strict types and 94 tests. All nine local suites passed in a serial run of `pnpm exec tsx --test --test-concurrency=1 tests/*.integration.ts`. After adding the database restart, concurrent compaction and generation header tests and refining the service worker, reran `pnpm check` and the history, board and workspace suites successfully. The browser tests used Vite on loopback. The production bundle built locally.
 
+## Phase 8 and 9 review · 27 December 2026
+
+Reviewed and committed the local collaboration and recovery work as `0371457`. The review removed a second `TRUSTED_PROXIES` setting from the environment template. The staged diff and formatting checks passed.
+
+## Phase 10 comments and mentions · 27 December 2026
+
+Local work after `0371457` using Node v20.19.0, Chrome, loopback servers and disposable Docker storage. Migration 0006 ran twice on the test projects. `pnpm db:generate` found no schema drift. Hosted verification remains paused.
+
+- **Object anchors.** The [discussion suite](tests/discussion.integration.ts) attached two threads to one note. The owner moved it before opening the notification. The notification opened the correct discussion and the pin remained clickable. A restore removed the second object. The commenter replied to its detached thread and the discussion survived a sync restart. Restoring the same object reattached the original pin. The final REST object matched the original ID and text with only the owner's position change.
+- **Roles.** Independent owner, editor, commenter, viewer and outsider contexts exercised the HTTP and browser flows. The commenter posted, replied and mentioned a teammate while an attempted movement returned 403. The editor replied. The viewer read the thread without a composer and both write routes denied the viewer. Invalid anchors, forged authors, foreign mentions and cross-board requests failed. Removing the commenter’s grant in the disposable database blocked reading and posting. The inbox became empty and read acknowledgement returned 404.
+- **Delivery.** Concurrent duplicate starts and replies each yielded one post and one alert per selected recipient. A conflicting retry returned 409. The owner followed an alert from the board and another from the workspace dashboard. Chrome highlighted the exact reply. The inbox retained the read state. Browser polling uses a five-second interval between requests.
+- **Review.** The first checks encountered a missing navigation step in the test and a text assertion that could match the unsent composer. Added explicit navigation and waited for a persisted article. A global page header style also positioned thread headers over the canvas. Scoped the layout override to the discussion panel and verified drawing controls while reviewing the thread. The expanded five-account scenario passed.
+- **Checks.** `pnpm check` passed formatting, lint, dependency rules, builds, strict types and all 97 unit tests. The new [schema tests](tests/discussion.test.ts) cover normalization, duplicate recipients, malformed text and spoofed fields. All 10 suites passed in a single local run of `pnpm exec tsx --test --test-concurrency=1 tests/*.integration.ts` in 254 seconds. The discussion run took 25 seconds. Docker fixtures migrated and seeded isolated databases. Deployment and public proxy checks remain pending.
+
 ## Next session
 
-Continue [Phase 8](TASKS.md#phase-8-realtime-collaboration) on a chosen deployment when the owner approves publication. The next local work is [Phase 10 comments](TASKS.md#phase-10-comments).
+Continue [Phase 8](TASKS.md#phase-8-realtime-collaboration) on a chosen deployment when the owner approves publication. The next local work is [Phase 11 AI facilitator](TASKS.md#phase-11-ai-facilitator).
 
 For future entries, include date, commit, environment, completed task, command or scenario, observed outcome, remaining issue and next step. Keep local and deployed evidence separate.

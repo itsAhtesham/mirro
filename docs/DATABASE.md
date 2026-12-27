@@ -26,6 +26,14 @@ The [third migration](../packages/database/migrations/0002_request_key.sql) adds
 
 The [replay transaction](../packages/database/src/replay.ts) holds a shared lock while checking the active generation, selecting a checkpoint and verifying that every subsequent sequence through the recorded head is present.
 
+## Phase 10 object discussions
+
+[Migration 0006](../packages/database/migrations/0006_parched_dragon_man.sql) adds threads keyed by board and object, ordered comments and recipient-specific notification rows. The stable object UUID belongs to the shared document. The sync writer resolves its type and centre before opening a thread. A live pin follows current geometry. The stored position is the fallback for a detached object. A restore affects the canvas while discussion IDs and read receipts survive independently.
+
+The [posting transaction](../packages/database/src/discussion.ts) locks the board and current member grants. Starting a thread compares the staged head, generation and writer fence against the database. The same transaction commits the first comment and all mention rows. Replies check current membership through the thread’s board. A retry compares the actor, target, body and normalized recipient IDs. The notification key is the pair of comment and recipient IDs. Its read timestamp survives redelivery. Removing membership filters both board discussions and related inbox records on subsequent reads.
+
+Local notifications are in-app records fetched by the recipient. External delivery and a delivery worker are outside this flow.
+
 ## Phase 9 checkpoints and versions
 
 The [migration](../packages/database/migrations/0005_nifty_venus.sql) copies the identity of each existing operation into a receipt. New updates and receipts commit together. This lets a retry survive pruning. The writer checks the actor, generation, origin and request fingerprint against the receipt. A changed head triggers fresh replay and one attempt to restage. A changed fence retires that writer and disconnects subscribers.
@@ -50,7 +58,7 @@ Authorization is checked before operation lookup. Generation and writer ownershi
 
 ## Planned storage model
 
-The remaining tables and workflows below describe the target design. The brief requires snapshots, incremental updates, compaction and restorable history. Table names and retention policies are design choices.
+The storage model below also lists planned AI operations, jobs and export data. Check the [schema](../packages/database/src/schema.ts) for the current tables.
 
 ## Relationships
 
@@ -64,12 +72,8 @@ Use opaque IDs, UTC timestamps and foreign keys. Scope all board queries by auth
 | board_updates | (board, generation, sequence), actor, origin, binary Yjs update, operation ID and timestamp. Index in replay order. |
 | operations | (board, operation ID), generation, actor, request fingerprint, sequence and result. Retain retry receipts independently of compaction. |
 | snapshots, versions | Snapshot ID, board, generation, through-sequence, binary state and integrity checksum. Version ID, board, immutable snapshot reference, author, label and time. Index by board and descending time. |
-| threads, comments | Thread ID, board, object ID and last anchor. Comment ID, thread, author, text and time. Index by board and object, then thread and time. |
-| mentions, notifications | (comment, mentioned user). Notification ID, recipient, comment, read time. Deduplicate by recipient and event. Index unread items by recipient. |
 | ai_jobs, ai_actions | Job ID, requester, board, generation, input revision, input selection, status, progress and error. One action per successful job with before/after values, affected IDs and undo status. |
 | outbox | Event ID, kind, payload reference and delivery state. Retry undispatched jobs and notifications after process failure. |
-
-Object IDs live inside the board document. Comments reference those IDs logically. Preserve detached threads if an object disappears. Reattach only when its original ID returns. Never use coordinates as identity.
 
 ## Durable write
 

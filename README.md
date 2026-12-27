@@ -2,7 +2,7 @@
 
 Mirro is a realtime collaborative whiteboard for the India AI Open Round 2 Full Stack Developer challenge at the Scale level. Teams will be able to sketch systems, group ideas and turn a discussion into action items on a shared canvas.
 
-**Status · Phase 9 verified locally.** Account boards support offline reloads, automatic merging and restorable versions. Deployment remains paused.
+**Status · Phase 10 verified locally.** Board members can discuss objects and follow mentions from their inbox. Offline recovery and restorable versions are available. Deployment remains paused.
 
 ## Run locally
 
@@ -36,14 +36,14 @@ pnpm dev:auth
 
 Open [Mirro](http://localhost:5173) and choose **Create account**. Use a display name, email and a 15–128 character passphrase. Registration opens a private board without seeding. Add a sticky, wait for **Live**, sign out, then sign back in to reopen it. The default WebSocket origin is `http://localhost:5173`. Set `PUBLIC_ORIGIN` to match the address you open.
 
-Sessions last one hour. Refreshing restores a valid session and reopens the selected board. Unsaved work still lives only in the open tab. **Sign out** revokes that session. Separate logins stay active. Run `pnpm test:auth` with Docker Compose and Chrome for an isolated [authentication test](docs/TESTING.md#authentication).
+Sessions last one hour. Refreshing restores a valid session and reopens the selected board. Edits to existing objects can survive a same-tab offline reload. **Sign out** revokes that session. Separate logins stay active. Run `pnpm test:auth` with Docker Compose and Chrome for an isolated [authentication test](docs/TESTING.md#authentication).
 
 ### Share a board with another account
 
 1. In account mode, select **New workspace** and create a board. The workspace creator can add boards. Guests see only boards they have joined.
 2. Open **Share**, choose editor, commenter or viewer and click **Create link**. Copy the invitation before closing the dialog. Each link works once and expires in seven days. Revoke unused invitations from the same dialog.
 3. Open the link in a separate browser profile. Sign in or register, then accept. Both profiles should see the same sticky edits.
-4. As owner, refresh the sharing list and change the editor to viewer. The other browser keeps receiving edits and loses editing controls. Commenters can read the canvas. Discussion tools follow in Phase 10.
+4. As owner, refresh the sharing list and change the editor to viewer. The other browser keeps receiving edits and loses editing controls. Commenters can add and reply to threads on existing objects. Viewers can read discussions.
 
 Run `pnpm test:workspaces` for the [four-account check](docs/TESTING.md#workspaces-and-sharing) against disposable local storage.
 
@@ -77,6 +77,14 @@ Run `pnpm check` for formatting, linting, dependency rules, the production build
 Apply the latest local migrations with `pnpm db:migrate` before starting account mode. Open the board online first using Chrome on localhost. IndexedDB retains the current canvas and pending changes to existing objects in that tab. Offline reload requires the service worker and a cached application shell. Keep the tab open if local storage is unavailable. On reconnect the app restores the session and checks board access before sending pending work.
 
 Choose **Versions** on an account board to inspect saved objects. Owners and editors can name a version. An owner can restore it after confirmation. Look for **Before restore** to recover the previous canvas. A stale tab can copy a draft or download its object data after reconnect. Run `pnpm test:history` for the [recovery checks](docs/TESTING.md#offline-and-history).
+
+### Comments and mentions
+
+Apply migration 0006 with `pnpm db:migrate` to your local database, then run `pnpm dev:auth`. Open an account board in two independent browser profiles. Invite the second user as a commenter. Choose **Comments → New thread**, click an object and post a comment. Open its numbered pin to reply. A commenter can discuss the object while its drawing controls remain read-only.
+
+Type `@` and select a board member from the list. The selected chip identifies the notification recipient. Choose **Notifications** on the board or workspace dashboard to open the referenced comment. Threads and inbox entries refresh about every five seconds while connected. To try recovery, restore a version from before the object existed. Find the conversation under **Object removed**. Restoring the same object ID brings the pin back.
+
+Run `pnpm test:discussion` for the [role and notification checks](docs/TESTING.md#comments-and-mentions).
 
 ### Optional local storage
 

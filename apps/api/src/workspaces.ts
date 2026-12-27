@@ -1,5 +1,7 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify'
 import {
+  commentInput,
+  evalToken,
   acceptInput,
   bearerToken,
   boardInput,
@@ -8,6 +10,10 @@ import {
   workspaceInput,
 } from '@mirro/shared'
 import {
+  readDiscussion,
+  replyToThread,
+  listMentions,
+  markMentionRead,
   acceptLink,
   createBoard,
   createWorkspace,
@@ -32,7 +38,7 @@ function parse<T>(
   return parsed.data
 }
 
-export function installWorkspaces(app: FastifyInstance, db: Database) {
+export function installWorkspaces(app: FastifyInstance, db: Database, evaluation = false) {
   app.addHook('onRequest', async (_req, reply) => {
     reply.header('Cache-Control', 'no-store')
   })
@@ -45,6 +51,8 @@ export function installWorkspaces(app: FastifyInstance, db: Database) {
         ALREADY_MEMBER: 409,
         LAST_OWNER: 409,
         VERSION_UNAVAILABLE: 404,
+        DISCUSSION_UNAVAILABLE: 404,
+        MENTION_UNAVAILABLE: 409,
         STALE_BOARD_REVISION: 409,
         DUPLICATE_OPERATION: 409,
       }
@@ -66,6 +74,28 @@ export function installWorkspaces(app: FastifyInstance, db: Database) {
 
   type Resource = { Params: { id: string } }
   const id = (req: FastifyRequest<Resource>) => parse(resourceId, req.params.id)
+  function discuss<T>(req: FastifyRequest, work: (tx: Database, user: string) => Promise<T>) {
+    const header = req.headers.authorization
+    const token =
+      bearerToken(header) ??
+      (evaluation && evalToken.safeParse(/^Bearer (\S+)$/i.exec(header ?? '')?.[1]).data)
+    if (!token) throw new StorageError('UNAUTHORIZED')
+    return withSession(db, token, work)
+  }
+  app.get<Resource>('/boards/:id/threads', (req) =>
+    discuss(req, (tx, user) => readDiscussion(tx, user, id(req))),
+  )
+  app.post<Resource>('/threads/:id/comments', async (req, reply) => {
+    const result = await discuss(req, (tx, user) =>
+      replyToThread(tx, user, id(req), parse(commentInput, req.body)),
+    )
+    return reply.code(201).send(result)
+  })
+  app.get('/notifications', (req) => discuss(req, listMentions))
+  app.patch<Resource>('/notifications/:id', async (req, reply) => {
+    await discuss(req, (tx, user) => markMentionRead(tx, user, id(req)))
+    return reply.code(204).send()
+  })
   app.get('/workspaces', async (req) => run(req, listWorkspaces))
   app.post('/workspaces', async (req, reply) => {
     const workspace = await run(req, (tx, user) =>

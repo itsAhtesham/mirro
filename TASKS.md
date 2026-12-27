@@ -186,11 +186,13 @@ Check a task only after verifying it. Finish a phase when its acceptance criteri
 
 **Depends on** [Phase 5](#phase-5-workspaces), [Phase 7](#phase-7-drawing-tools).
 
-- [ ] Add object-anchored threads and replies using stable IDs.
-- [ ] Enforce comment permissions independently of object-edit permissions.
-- [ ] Resolve mentions against authorized board members and deduplicate notification delivery.
-- [ ] Open the referenced object and thread from a notification.
-- [ ] Handle deleted objects without losing the conversation. Test access after membership removal.
+- [x] Add object-anchored threads and replies using stable IDs.
+- [x] Enforce comment permissions independently of object-edit permissions.
+- [x] Resolve mentions against authorized board members and deduplicate notification delivery.
+- [x] Open the referenced object and thread from a notification.
+- [x] Handle deleted objects without losing the conversation. Test access after membership removal.
+
+**Local evidence.** The [discussion suite](tests/discussion.integration.ts) used independent accounts, checked the inbox under concurrent retries, followed notifications from the board and dashboard and verified detached conversations across restore, restart, reattachment and membership removal. The [input checks](tests/discussion.test.ts) cover malformed posts and identity spoofing.
 
 **Acceptance criteria** — A commenter can reply and mention a teammate without moving the object. The teammate gets exactly one notification after a retry. Viewers cannot post and removed users cannot read the discussion.
 

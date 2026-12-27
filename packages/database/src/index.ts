@@ -18,3 +18,10 @@ export {
 export { digestToken, resolveSession, revokeSession, withSession } from './sessions.js'
 export * from './sharing.js'
 export * from './workspaces.js'
+export {
+  readDiscussion,
+  createThread,
+  replyToThread,
+  listMentions,
+  markMentionRead,
+} from './discussion.js'

@@ -1,4 +1,6 @@
 const messages = {
+  DISCUSSION_UNAVAILABLE: 'Discussion unavailable',
+  MENTION_UNAVAILABLE: 'Mention unavailable',
   VERSION_UNAVAILABLE: 'Version unavailable',
   LAST_OWNER: 'Keep at least one board owner',
   LINK_UNAVAILABLE: 'Invitation is unavailable',

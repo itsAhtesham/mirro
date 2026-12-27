@@ -30,6 +30,8 @@ For Phase 8, open two independent contexts and move the pointer while the second
 
 For Phase 9, edit opposite ends of a note in two offline tabs, wait for local saving and reload both. Show the [replica and queue](../apps/web/src/board/offline.ts) in IndexedDB. Reconnect and point to the operation receipt that makes a lost acknowledgement safe to retry. Follow [replay](../packages/database/src/replay.ts) from the checkpoint through each later update. Save a version, edit again and restore it as the owner. Preview **Before restore** and reconnect an offline editor to show the separate draft.
 
+For Phase 10, use an owner and a commenter. Open **Comments**, pin a thread to a note, reply and select the owner from the @ picker. Show the [writer’s anchor check](../apps/sync/src/writer.ts) and [permission and delivery transaction](../packages/database/src/discussion.ts). Explain how a UUID retry yields one notification, even when two copies arrive together. Move the note as owner and follow the mention from the dashboard. Restore an earlier canvas and demonstrate the detached conversation in **All threads**. Use the [access regression](../tests/discussion.integration.ts) to show how removing a member changes what they can read.
+
 ## Suggested rehearsal
 
 | Minutes | Demonstration |

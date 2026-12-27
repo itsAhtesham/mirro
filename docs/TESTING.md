@@ -88,6 +88,15 @@ Run `pnpm test:history` with Docker and Chrome. The [browser suite](../tests/his
 
 The [writer regression](../apps/sync/test/recovery.ts) maintains an independent full replay during 70 commits. It compares a newly opened writer with that replica, repeats a compacted operation, corrupts the latest checkpoint and checks fallback. The suite restarts PostgreSQL before reopening. It also races a prefix checkpoint against a later append, advances a second writer’s head and changes the fence. The [workspace check](../tests/workspace-browser.ts) covers permission loss during a partition.
 
+## Comments and mentions
+
+Run `pnpm test:discussion` with Docker and Chrome. The [integration suite](../tests/discussion.integration.ts) registers an owner, editor, commenter, viewer and outsider. It uses disposable PostgreSQL and Redis and runs the migration command twice. An owner posts on a second object and a commenter opens another thread through canvas picking. Check all of the following.
+
+- A commenter replies and selects a teammate with `@`. Compare the canvas with REST before and after. The commenter’s object PATCH fails with 403. The viewer reads the discussion and both posting paths reject the viewer.
+- Submit identical requests concurrently with a repeated recipient. Verify a single committed comment and inbox event. Try a conflicting request body, an invalid object, a foreign recipient, a different board and a forged author ID. Confirm the transaction left no partial thread.
+- Move a note, follow the notification in Chrome and check the focused thread and read state. Repeat from the dashboard. Restore a version that excludes an object and reply on the detached thread. Restart sync and reopen the discussion. Restore the original object and verify the same thread and pin.
+- Delete the disposable commenter’s board grant. Check that subsequent reads, posts, replies and notification acknowledgement fail or return an empty inbox. Other participants retain the discussion and board access.
+
 ## Measurement protocol
 
 Seed a reproducible mix of all six types. Record the mix, browser, device, network, server location and cache state. Measure from opening the board to the first rendered, interactive viewport with all 2,000 objects available in the document. Repeat cold and warm loads and report individual timings and percentiles. The portal gives no percentile rule. Capture frame times along a fixed pan path. Do not infer load time from API latency alone.

@@ -113,7 +113,7 @@ All writes use the same CRDT as browser edits. Concurrent requests must appear l
 
 ## Permissions
 
-The screenshots require server enforcement and name the four roles. The specific grants below are product decisions. Phase 5 enforces board reads, object edits and access management. Phase 8 adds presence for all four roles. Phase 9 adds named versions. Discussions and AI are planned.
+The screenshots require server enforcement and name the four roles. The specific grants below are product decisions. Phase 5 enforces board reads, object edits and access management. Phase 8 adds presence for all four roles. Phase 9 adds named versions. Phase 10 adds threads and in-app mention notifications.
 
 | Capability | Owner | Editor | Commenter | Viewer |
 | --- | --- | --- | --- | --- |
@@ -137,14 +137,28 @@ Use an authenticated board session. Every route checks membership on the request
 
 Object POST and PATCH accept an optional `X-Board-Generation` header. The browser includes it on creation. A stale generation returns 409. Socket submissions always require the joined generation. A restore disconnects subscribers to force a fresh join.
 
+## Comments and mentions · Phase 10
+
+Use the board session as a bearer token. In account mode, gated evaluation users also have board-scoped discussion access. Owners, editors and commenters can start threads and reply. All current members can read. Comment permission and canvas edit permission are checked separately. The [runtime schemas](../packages/shared/src/discussion.ts) define exact inputs and response fields. These routes are local product decisions for M5.
+
+| Method and path | Behaviour |
+| --- | --- |
+| GET `/api/boards/{id}/threads` | Returns `members` with IDs and display names, `threads` with object IDs and original anchors, and `comments` with authors, text, mentioned names and creation times. |
+| POST `/api/boards/{id}/threads` | Supply `{id, objectId, body, mentions}`. The writer resolves the visible object on this board. The first comment ID also identifies the new thread. |
+| POST `/api/threads/{id}/comments` | Supply `{id, body, mentions}`. Replies are allowed on detached threads. |
+| GET `/api/notifications` | Lists mentions for this session's user on boards the user can still read, newest first. |
+| PATCH `/api/notifications/{comment_id}` | Mark the caller’s own mention read. Returns 204 on first and subsequent reads. |
+
+Both POSTs return 201 and `{threadId, commentId}`. Supply a fresh UUID for `id` and reuse it on retries. The server trims the text, requires 1–2,000 UTF-16 units and checks up to 20 member IDs in `mentions`. Omitting the array selects nobody. Repeated IDs collapse to one recipient. Entering a name as plain text creates no delivery. The server determines the author. The browser refreshes discussions and the inbox five seconds after each response. Opening the inbox starts a fresh request.
+
+Invalid payloads return 400. A viewer write or a nonmember request returns 403. Missing objects, missing threads and inaccessible inbox items return 404. A conflicting request ID, changed board revision during anchoring or invalid recipient returns 409. A failed post rolls back all related rows.
+
 ## Proposed application routes
 
 The following future routes support the UI independently of the four evaluation calls.
 
 | Method and route | Purpose |
 | --- | --- |
-| GET or POST /api/boards/{id}/threads | Read discussions or start one on an object |
-| POST /api/threads/{id}/comments, GET /api/notifications | Reply with mentions or read notifications |
 | POST /api/boards/{id}/ai/jobs, GET /api/ai/jobs/{job_id} | Start work and poll progress |
 | POST /api/boards/{id}/ai/actions/{action_id}/undo | Request one shared inverse edit |
 

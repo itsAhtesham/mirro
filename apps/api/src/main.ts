@@ -42,7 +42,9 @@ if (mode === 'accounts') {
       )
     })
   }
-  await app.register(async (routes) => installWorkspaces(routes, connection.db), { prefix: '/api' })
+  await app.register(async (routes) => installWorkspaces(routes, connection.db, evaluation), {
+    prefix: '/api',
+  })
   await app.register(async (routes) => installAuth(routes, connection.db, origin), {
     prefix: '/api/auth',
   })

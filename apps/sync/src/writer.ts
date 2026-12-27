@@ -1,9 +1,10 @@
-import { canEdit, type Role } from '@mirro/shared'
+import { canEdit, type Role, type CommentInput } from '@mirro/shared'
 import { Rejected } from './failure.js'
 import { Board, InvalidPatch, type Note, type Patch } from '@mirro/crdt'
 import {
   appendBoardUpdate,
   compactBoard,
+  createThread,
   listVersions,
   saveVersion,
   restoreVersion,
@@ -182,6 +183,28 @@ export async function openWriter(db: Database, boardId: string) {
         await access(actor)
         await refresh()
         return live.notes()
+      })
+    },
+    startThread(actor: Principal, input: CommentInput & { objectId: string }) {
+      return serial(async () => {
+        if (!actor.sessionDigest || (await access(actor)) === 'viewer')
+          throw new StorageError('BOARD_EDIT_DENIED')
+        await refresh()
+        const note = live.notes().find((item) => item.id === input.objectId)
+        const anchor = note && {
+          objectId: note.id,
+          objectType: note.type,
+          x: Math.round(note.x),
+          y: Math.round(note.y),
+        }
+        return createThread(
+          db,
+          { userId: actor.userId, sessionDigest: actor.sessionDigest },
+          boardId,
+          revision(),
+          input,
+          anchor,
+        )
       })
     },
     versions(actor: Principal) {

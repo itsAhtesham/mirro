@@ -1,4 +1,4 @@
-import { changeRole, resourceId } from '@mirro/shared'
+import { threadInput, changeRole, resourceId } from '@mirro/shared'
 import { randomUUID } from 'node:crypto'
 import type { FastifyInstance } from 'fastify'
 import { versionInput, noteInput, notePatch, objectId, operationId } from '@mirro/crdt'
@@ -26,6 +26,15 @@ export function installBoards(app: FastifyInstance, authorize: Authorize, origin
       throw new Rejected(400, 'INVALID_GENERATION')
     return Number(value)
   }
+  app.post<BoardRoute>('/api/boards/:board/threads', async (req, reply) => {
+    const { writer, actor } = await auth(req.params.board, req.headers.authorization)
+    const input = threadInput.safeParse(req.body)
+    if (!input.success) throw new Rejected(400, 'INVALID_COMMENT')
+    return reply
+      .header('Cache-Control', 'no-store')
+      .code(201)
+      .send(await writer.startThread(actor, input.data))
+  })
   const versions = '/api/boards/:board/versions'
   type VersionRoute = { Params: { board: string; id: string } }
   async function member(board: string, header: string | undefined) {
