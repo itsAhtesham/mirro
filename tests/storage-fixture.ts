@@ -7,7 +7,12 @@ import { join } from 'node:path'
 import { parseEnv } from 'node:util'
 
 export async function withStorage(
-  run: (storage: { url: () => string; redis: () => number; restart: () => void }) => Promise<void>,
+  run: (storage: {
+    url: () => string
+    network: string
+    restart: () => void
+    restoreBackup: () => string
+  }) => Promise<void>,
 ) {
   const project = `mirro-test-${randomUUID()}`
   const password = randomUUID() + '$MIRRO_UNSET_EXAMPLE'
@@ -21,7 +26,6 @@ export async function withStorage(
   const composeEnv: NodeJS.ProcessEnv = {
     ...process.env,
     POSTGRES_HOST_PORT: '0',
-    REDIS_HOST_PORT: '0',
   }
   delete composeEnv.POSTGRES_PASSWORD
   delete composeEnv.MIRRO_UNSET_EXAMPLE
@@ -61,7 +65,21 @@ export async function withStorage(
 
     await run({
       url,
-      redis: () => port('redis', 6379),
+      network: project + '_default',
+      restoreBackup: () => {
+        // Both the archive and the independent target live in this disposable project.
+        const copy = new URL(url())
+        const source = copy.pathname.slice(1)
+        function postgres(command: string, ...args: string[]) {
+          compose('exec', '-T', 'postgres', command, '-U', copy.username, ...args)
+        }
+        const archive = '/tmp/board.dump'
+        postgres('pg_dump', '-Fc', '-f', archive, source)
+        postgres('createdb', 'recovery')
+        postgres('pg_restore', '--exit-on-error', '-d', 'recovery', archive)
+        copy.pathname = '/recovery'
+        return copy.href
+      },
       restart: () => {
         compose('up', '-d', '--force-recreate', '--wait')
       },

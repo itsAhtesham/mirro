@@ -19,3 +19,6 @@
 **/*.log
 **/playwright-report
 **/test-results
+**/.ssh
+**/Screenshot*
+**/.git

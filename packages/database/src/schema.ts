@@ -265,7 +265,7 @@ export const notifications = pgTable(
   ],
 )
 
-// The job row is also the transactional outbox. Redis carries only its UUID.
+// PostgreSQL owns the durable queue. Notifications only wake consumers.
 export const aiJobs = pgTable(
   'ai_jobs',
   {

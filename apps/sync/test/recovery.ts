@@ -4,7 +4,11 @@ import { Board } from '@mirro/crdt'
 import { compactBoard, connectDatabase, fixture, loadHistory, schema } from '@mirro/database'
 import { openWriter } from '../src/writer.js'
 
-export async function checkRecovery(url: () => string, restart: () => void) {
+export async function checkRecovery(
+  url: () => string,
+  restart: () => void,
+  restoreBackup: () => string,
+) {
   let connection = connectDatabase(url())
   let { db } = connection
   try {
@@ -78,6 +82,33 @@ export async function checkRecovery(url: () => string, restart: () => void) {
     )
     assert.equal(recovered.retired, true)
     assert.deepEqual(await (await openWriter(db, boardId)).read(actor), full.notes())
+
+    // Recover the compacted document from a logical backup, then prove a retry
+    // stays idempotent and the restored writer can advance independently.
+    const copy = connectDatabase(restoreBackup())
+    try {
+      const restored = await loadHistory(copy.db, boardId)
+      assert.equal(restored.snapshot?.sequence, 68)
+      assert.deepEqual(
+        restored.log.map((row) => row.sequence),
+        [69, 70, 71],
+      )
+      const fresh = await openWriter(copy.db, boardId)
+      assert.deepEqual(await fresh.read(actor), full.notes())
+      await fresh.write(actor, id, creation)
+      assert.equal((await loadHistory(copy.db, boardId)).board.head, 71)
+      await fresh.write(actor, randomUUID(), {
+        kind: 'patch',
+        id,
+        changes: { text: 'Restored copy' },
+      })
+      const reopened = await openWriter(copy.db, boardId)
+      assert.equal((await reopened.read(actor))[0]?.text, 'Restored copy')
+      assert.equal((await loadHistory(copy.db, boardId)).board.head, 72)
+      assert.equal((await loadHistory(db, boardId)).board.head, 71)
+    } finally {
+      await copy.close()
+    }
   } finally {
     await connection.close()
   }

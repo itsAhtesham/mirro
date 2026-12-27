@@ -19,11 +19,17 @@ import { withStorage } from './storage-fixture.js'
 import { withServers } from './board-servers.js'
 import { button, createProject, live, register } from './workspace-browser.js'
 
-async function scenario(origin: string, db: Database, redis: number, restart: () => Promise<void>) {
+async function scenario(
+  origin: string,
+  db: Database,
+  url: string,
+  restart: () => Promise<void>,
+  stopSync: () => Promise<void>,
+) {
   const browser = await chromium.launch({ channel: process.env.CI ? 'chromium' : 'chrome' })
   let waitForModel: Promise<void> | undefined
   let release: (() => void) | undefined
-  let invalid = false
+  let invalidDiagrams = 0
   let temporary = false
   const online = process.env.LIVE_GROQ === '1'
   const model: Generate = online
@@ -51,14 +57,23 @@ async function scenario(origin: string, db: Database, redis: number, restart: ()
       }
   let calls = 0
   const worker = () =>
-    startJobs(db, { host: '127.0.0.1', port: redis }, async (kind, input) => {
+    startJobs(db, url, async (kind, input) => {
       calls++
       await waitForModel
       if (temporary) {
         temporary = false
         throw new ProviderFailure('PROVIDER_TIMEOUT', true)
       }
-      if (invalid) return { nodes: [{ label: 'bad' }], edges: [{ from: 7, to: 0 }] }
+      if (kind === 'diagram' && invalidDiagrams > 0) {
+        invalidDiagrams--
+        return {
+          nodes: [
+            { shape: 'rect', label: 'Client' },
+            { shape: 'rect', label: 'Server' },
+          ],
+          edges: [{ from: 7, to: 0, label: 'Out of bounds' }],
+        }
+      }
       // The live check only uses the synthetic whiteboard created below.
       if (kind === 'summary' && !online) {
         const values = Array.isArray(input) ? input : []
@@ -291,12 +306,17 @@ async function scenario(origin: string, db: Database, redis: number, restart: ()
 
     const diagram = action('diagram')
     const start = await before()
+    // A request committed while the consumer is offline has no live notification.
+    await stop()
     const [one, two] = await Promise.all([submit(diagram), submit(diagram)])
     assert.equal(one.id, two.id)
-    const done = await wait(one.id, 'completed')
-    await stop()
+    assert.equal(one.status, 'queued')
+    await stopSync()
     stop = worker()
+    // Output committed while sync is stopped must be applied by the next writer.
+    await wait(one.id, 'applying')
     await restart()
+    const done = await wait(one.id, 'completed')
     await a.reload()
     await live(a, 'owner')
     const count = calls
@@ -326,10 +346,18 @@ async function scenario(origin: string, db: Database, redis: number, restart: ()
     assert.equal(updated.to, wire.to)
     await reverse(one.id, editor, 409)
     assert.ok((await objects()).some((n) => n.text === 'Later client edit'))
-    invalid = true
+    const priorHead = await before()
+    invalidDiagrams = 1
+    const recovered = await submit(action('diagram'))
+    assert.equal((await wait(recovered.id, 'completed')).attempts, 2)
+    assert.equal(await before(), priorHead + 1)
+
+    invalidDiagrams = 2
     const broken = await submit(action('diagram'))
-    assert.equal((await wait(broken.id, 'failed')).error, 'INVALID_OUTPUT')
-    invalid = false
+    const failed = await wait(broken.id, 'failed')
+    assert.equal(failed.error, 'INVALID_OUTPUT')
+    assert.equal(failed.attempts, 2)
+    assert.equal(await before(), priorHead + 1)
     temporary = true
     await request(owner, jobs + '/' + broken.id + '/retry', 200, undefined, 'POST')
     assert.equal((await wait(broken.id, 'completed')).attempts, 2)
@@ -394,13 +422,13 @@ async function scenario(origin: string, db: Database, redis: number, restart: ()
 }
 
 test('shared AI jobs, safe reversal, stale input and durable retry', { timeout: 180000 }, () =>
-  withStorage(async ({ url, redis }) => {
+  withStorage(async ({ url }) => {
     const address = url()
     const storage = connectDatabase(address)
     try {
       await withServers(
         address,
-        (origin, restart) => scenario(origin, storage.db, redis(), restart),
+        (origin, restart, stopSync) => scenario(origin, storage.db, address, restart, stopSync),
         'accounts',
       )
     } finally {

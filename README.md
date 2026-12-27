@@ -1,8 +1,12 @@
 # Mirro
 
-Mirro is a realtime collaborative whiteboard for the India AI Open Round 2 Full Stack Developer challenge at the Scale level. Teams will be able to sketch systems, group ideas and turn a discussion into action items on a shared canvas.
+Mirro is a realtime collaborative whiteboard for the India AI Open Round 2 Full Stack Developer challenge at the Scale level. Teams can sketch systems, group ideas and turn a discussion into action items on a shared canvas.
 
-**Status · Phase 12 tested locally.** All ten 2,000-object openings finished under two seconds. The slowest took 396 ms. Run `pnpm test:performance` to repeat the [browser benchmark](docs/TESTING.md#measurement-protocol). Publication remains paused.
+**Status · Mandatory features verified locally.** The clean checkout passed 103 unit tests and 12 integration suites. The [local QA record](PROGRESS.md#phase-14-local-verification) also covers backup restoration and the three real Groq actions. The slowest local 2,000-object opening in this round took 471 ms. Repeat it with `pnpm test:performance`. Hosted verification is pending.
+
+## Railway package
+
+Run `pnpm test:railway` with Docker Compose and Chrome for the [local image check](docs/DEPLOYMENT.md#railway-package). The app container serves the frontend, API, sync and worker. A private PostgreSQL service holds board data and the job queue. See the [deployment guide](docs/DEPLOYMENT.md#railway-package) before hosting.
 
 ## Run locally
 
@@ -67,10 +71,11 @@ Choose a drawing tool and click or drag on the canvas. Click the two shapes you 
 
 Run `EVAL_ENABLED=true pnpm dev:auth` after local account setup. Leave the flag unset during normal development. Create a test board with `POST /api/eval/session`. Keep the result private. Open `/#eval/<board_id>` and paste one role token into **Board token**. For a second participant use a separate tab with another token. The full [evaluation contract](docs/API.md#local-evaluation-and-presence) and [browser checks](docs/TESTING.md#local-collaboration) explain the roles and timings.
 
-
 ### Checks
 
 Run `pnpm check` for formatting, linting, dependency rules, the production build, strict type checks and Vitest. Individual commands are `pnpm format:check`, `pnpm lint`, `pnpm build`, `pnpm typecheck` and `pnpm test`. Run `pnpm format` to apply Prettier to code and configuration.
+
+For the [mandatory regression run](docs/TESTING.md#mandatory-regression-run), install Docker Compose, Chrome and OpenSSL. After `pnpm check`, run `pnpm exec tsx --test --test-concurrency=1 tests/*.integration.ts`. The suites create disposable storage and use a synthetic AI provider. See the [Groq instructions](docs/TESTING.md#ai-facilitator) to repeat the three AI actions with a real model.
 
 ### Offline reload and versions
 
@@ -88,7 +93,7 @@ Run `pnpm test:discussion` for the [role and notification checks](docs/TESTING.m
 
 ### AI facilitator
 
-Use account mode with local PostgreSQL and Redis. The ignored root `.env` needs `AI_PROVIDER=groq`, `AI_MODEL=openai/gpt-oss-20b` and `AI_API_KEY` from [Groq Console](https://console.groq.com/keys). Use `REDIS_URL` for a custom Redis server. For the bundled local services the worker uses the configured Redis host port. Keep credentials server-side. On your local database run
+Use account mode with local PostgreSQL. The ignored root `.env` needs `AI_PROVIDER=groq`, `AI_MODEL=openai/gpt-oss-20b` and `AI_API_KEY` from [Groq Console](https://console.groq.com/keys). Keep Groq credentials on the server. On your local database run
 
 ```sh
 pnpm infra:up
@@ -106,7 +111,7 @@ The worker sends selected text, diagram prompts or board text to Groq when reque
 
 ### Optional local storage
 
-For a disposable test, run `pnpm test:storage` with Docker Compose available. It uses a fresh database, replaces both containers to verify persistence and removes its own volumes afterward. No local credentials are required.
+For a disposable test, run `pnpm test:storage` with Docker Compose available. It uses a fresh database, replaces the PostgreSQL container to verify persistence and removes its own volumes afterward. No local credentials are required.
 
 For persistent development data, copy `.env.example` to the ignored root `.env` file and set a unique local password. Keep the single quotes so Docker Compose and Node.js read dollar signs literally. For example, `POSTGRES_PASSWORD='demo$MIRRO_UNSET_EXAMPLE'` preserves the whole value. Replace the example before starting PostgreSQL.
 
@@ -118,7 +123,7 @@ pnpm db:migrate
 pnpm db:seed
 ```
 
-The default loopback ports are 55432 for PostgreSQL and 56379 for Redis. The database and username are both `mirro`. Seeding creates two separate demo workspaces with one board and four passwordless fixture accounts each. Run `pnpm infra:down` to stop services and retain the named volumes. See the [storage guide](docs/DATABASE.md) for the migration workflow.
+PostgreSQL listens on loopback port 55432 by default. The database and username are both `mirro`. Seeding creates two separate demo workspaces with one board and four passwordless fixture accounts each. Run `pnpm infra:down` to stop services and retain the named volumes. See the [storage guide](docs/DATABASE.md) for the migration workflow.
 
 Seeding accepts `localhost`, `127.0.0.1` and `[::1]` by default. For an intentional remote development seed, verify the target in `DATABASE_URL` and run `NODE_ENV=development pnpm db:seed --allow-remote`. Seeding rejects host overrides in URL query parameters and always refuses `NODE_ENV=production`. Check local tunnels separately because a loopback address can forward to another machine.
 
@@ -129,7 +134,7 @@ Seeding accepts `localhost`, `127.0.0.1` and `[::1]` by default. For an intentio
 - Object discussions with mentions and notifications.
 - A Groq facilitator that groups stickies, draws editable diagrams and summarizes the board with action items. Editors can undo each result together.
 
-The proposed implementation uses a React canvas, a Node.js API, a Yjs sync service and an asynchronous AI worker. PostgreSQL stores durable state and Redis carries background jobs.
+The proposed implementation uses a React canvas, a Node.js API, a Yjs sync service and an asynchronous AI worker. PostgreSQL stores board state, queues AI work and signals consumers after commit.
 
 ## Documentation
 

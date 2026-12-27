@@ -27,6 +27,7 @@
     "test:workspaces": "pnpm build && tsx --test tests/workspaces.integration.ts",
     "test:history": "pnpm build && tsx --test tests/history.integration.ts",
     "test:discussion": "pnpm build && tsx --test tests/discussion.integration.ts",
+    "test:railway": "docker build --build-arg EVAL_ENABLED=true -t board-railway-local:qa . && tsx --test tests/railway.smoke.ts",
     "test:performance": "pnpm build && tsx --test tests/performance.integration.ts",
     "test:ai": "pnpm build && tsx --test tests/ai.integration.ts",
     "test:auth": "pnpm build && tsx --test tests/auth.integration.ts",

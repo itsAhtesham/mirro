@@ -1,0 +1,31 @@
+{
+    admin off
+    auto_https off
+    persist_config off
+}
+
+:{$PORT} {
+    root * /app/apps/web/dist
+    encode gzip
+    handle /health {
+        reverse_proxy 127.0.0.1:4100
+    }
+    handle /api/* {
+        reverse_proxy 127.0.0.1:4100 {
+            # Railway's public edge supplies X-Real-IP. Never pass an arbitrary XFF chain.
+            header_up X-Forwarded-For {http.request.header.X-Real-IP}
+        }
+    }
+    handle /sync/* {
+        reverse_proxy 127.0.0.1:4101
+    }
+    handle /assets/* {
+        header Cache-Control "public, max-age=31536000, immutable"
+        file_server
+    }
+    handle {
+        header Cache-Control "no-cache"
+        try_files {path} /index.html
+        file_server
+    }
+}

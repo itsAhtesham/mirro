@@ -26,3 +26,4 @@ export {
   markMentionRead,
 } from './discussion.js'
 export * from './ai.js'
+export { watchAI } from './ai-queue.js'

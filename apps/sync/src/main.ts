@@ -14,7 +14,7 @@ if (mode !== 'preview') {
   const connection = connectDatabase(url)
   app.addHook('onClose', connection.close)
   const writers = writerRegistry(connection.db)
-  if (mode === 'accounts') app.addHook('preClose', startDelivery(connection.db, writers))
+  if (mode === 'accounts') app.addHook('preClose', startDelivery(connection.db, url, writers))
   const authorize =
     mode === 'demo'
       ? await installDemo(app, connection.db)

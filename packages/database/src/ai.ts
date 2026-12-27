@@ -10,7 +10,8 @@ import { readRole } from './replay.js'
 type Revision = Pick<typeof boards.$inferSelect, 'generation' | 'head' | 'writerFence'>
 type Actor = { userId: string; sessionDigest: string }
 const active = ['queued', 'reading', 'generating', 'validating', 'applying']
-const due = and(inArray(aiJobs.status, active.slice(0, -1)), lte(aiJobs.availableAt, sql`now()`))
+const pending = inArray(aiJobs.status, active.slice(0, -1))
+const due = and(pending, lte(aiJobs.availableAt, sql`now()`))
 const table = aiJobs
 
 // Only public progress fields leave storage. Source text, digests and model
@@ -104,6 +105,7 @@ export function enqueueAI(
       sessionDigest: actor.sessionDigest,
       requesterId: actor.userId,
     })
+    await tx.execute(sql`notify ai_generate`)
     return getAIJob(tx, actor.userId, id)
   })
 }
@@ -145,7 +147,7 @@ export function changeAIJob(
               error: null,
               attempts: 0,
               sessionDigest: actor.sessionDigest,
-              availableAt: new Date(),
+              availableAt: sql`now()`,
               lease: null,
               output: null,
             }
@@ -154,11 +156,23 @@ export function changeAIJob(
       .where(where)
       .returning({ id: table.id })
     if (!row) throw new StorageError('AI_CONFLICT')
+    if (command === 'retry') await tx.execute(sql`notify ai_generate`)
     return getAIJob(tx, actor.userId, id)
   })
 }
-export function dueAIJobs(db: Database) {
-  return db.select({ id: table.id }).from(table).where(due).orderBy(table.availableAt).limit(16)
+// The earliest due time includes leases. Use the database clock for delayed retries
+// and reclaiming interrupted work, even if the worker and DB clocks differ.
+export async function nextAIJob(db: Database) {
+  const [job] = await db
+    .select({
+      id: table.id,
+      waitMs: sql<number>`ceil(extract(epoch from (${table.availableAt}-now()))*1000)::double precision`,
+    })
+    .from(table)
+    .where(pending)
+    .orderBy(table.availableAt)
+    .limit(1)
+  return job
 }
 export function readyAIJobs(db: Database) {
   return db
@@ -202,19 +216,31 @@ export async function progressAI(
   status: AIStage,
   options: { error?: string; output?: Result; delay?: number } = {},
 ) {
-  const [current] = await db
-    .update(table)
-    .set({
-      status,
-      error: options.error ?? null,
-      output: options.output ?? null,
-      ...(['generating', 'validating'].includes(status)
-        ? { availableAt: sql`now()+interval '120 seconds'` }
-        : { lease: null, availableAt: new Date(Date.now() + (options.delay ?? 0)) }),
-    })
-    .where(and(eq(table.id, job.id), eq(table.lease, job.lease)))
-    .returning({ id: table.id })
-  return !!current
+  async function update(connection: Database) {
+    const [current] = await connection
+      .update(table)
+      .set({
+        status,
+        error: options.error ?? null,
+        output: options.output ?? null,
+        ...(['generating', 'validating'].includes(status)
+          ? { availableAt: sql`now()+interval '120 seconds'` }
+          : {
+              lease: null,
+              availableAt: sql`now() + ${options.delay ?? 0}::integer * interval '1 millisecond'`,
+            }),
+      })
+      .where(and(eq(table.id, job.id), eq(table.lease, job.lease)))
+      .returning({ id: table.id })
+    return !!current
+  }
+  if (status !== 'applying' && status !== 'queued') return update(db)
+  return db.transaction(async (tx) => {
+    const changed = await update(tx)
+    if (changed)
+      await tx.execute(status === 'applying' ? sql`notify ai_apply` : sql`notify ai_generate`)
+    return changed
+  })
 }
 export async function failApplication(
   db: Database,

@@ -1,9 +1,9 @@
-import { Queue, Worker } from 'bullmq'
-import { canEdit, jobData, resourceId, validateOutput } from '@mirro/shared'
+import { canEdit, jobData, validateOutput, type Result } from '@mirro/shared'
 import {
   claimAI,
   progressAI,
-  dueAIJobs,
+  nextAIJob,
+  watchAI,
   resolveSession,
   readRole,
   type Database,
@@ -34,77 +34,37 @@ export async function processJob(db: Database, id: string, call: Generate) {
       return call(kind, content)
     })
     if (!(await progressAI(db, job, 'validating'))) return
-    const output = validateOutput(data.request.kind, raw, data.sources)
+    let output: Result
+    try {
+      output = validateOutput(data.request.kind, raw, data.sources)
+    } catch {
+      throw new ProviderFailure('INVALID_OUTPUT')
+    }
     await progressAI(db, job, 'applying', { output })
   } catch (error) {
     const code = error instanceof ProviderFailure ? error.code : 'INVALID_OUTPUT'
-    if (error instanceof ProviderFailure && error.temporary && job.attempts < 3) {
+    // Strict JSON cannot enforce references between generated nodes. Requeue once
+    // so a fresh claim checks access, cancellation and generation before another call.
+    const retryDiagram =
+      error instanceof ProviderFailure &&
+      code === 'INVALID_OUTPUT' &&
+      job.kind === 'diagram' &&
+      job.attempts === 1
+    if (retryDiagram || (error instanceof ProviderFailure && error.temporary && job.attempts < 3)) {
       await progressAI(db, job, 'queued', {
-        error: code,
+        ...(!retryDiagram && { error: code }),
         delay: code === 'RATE_LIMITED' ? 60000 : 1000 * 2 ** job.attempts,
       })
     } else await progressAI(db, job, 'failed', { error: code })
   }
 }
-export function startJobs(
-  db: Database,
-  connection: {
-    host: string
-    port: number
-    password?: string
-    username?: string
-    db?: number
-    tls?: Record<string, never>
-  },
-  call: Generate,
-) {
-  const name = 'board-ai'
-  const queue = new Queue(name, { connection })
-  const worker = new Worker<unknown>(
-    name,
-    async (task) => {
-      const id = resourceId.parse(task.data)
-      await processJob(db, id, call)
-    },
-    { connection, concurrency: 1 },
-  )
-  worker.on('failed', () => console.warn('AI job delivery will be retried'))
-  worker.on('error', () => console.warn('AI queue consumer unavailable'))
-  queue.on('error', () => console.warn('AI delivery waiting for Redis'))
-  // Reconcile the durable outbox even if the process died between the SQL commit
-  // and enqueue or Redis lost the job. PostgreSQL grants one expiring lease per job.
-  async function dispatch() {
-    const jobs = await dueAIJobs(db)
-    for (const { id } of jobs) {
-      await queue.add('generate', id, { jobId: id, removeOnComplete: true, removeOnFail: true })
-    }
-  }
-  let sending: Promise<void> | undefined
-  const timer = setInterval(() => {
-    if (sending) return
-    sending = dispatch()
-      .catch(() => console.warn('AI enqueue deferred'))
-      .finally(() => {
-        sending = undefined
-      })
-  }, 500)
-  return async () => {
-    clearInterval(timer)
-    await sending
-    await Promise.all([worker.close(), queue.close()])
-  }
-}
-
-export function redisSettings(env: NodeJS.ProcessEnv) {
-  const url = new URL(env.REDIS_URL || 'redis://127.0.0.1:' + (env.REDIS_HOST_PORT || '56379'))
-  if (!['redis:', 'rediss:'].includes(url.protocol) || !/^\/\d*$/.test(url.pathname || '/'))
-    throw new Error('Invalid Redis settings')
-  return {
-    host: url.hostname,
-    port: Number(url.port || 6379),
-    db: Number(url.pathname.slice(1) || 0),
-    ...(url.password ? { password: decodeURIComponent(url.password) } : {}),
-    ...(url.username ? { username: decodeURIComponent(url.username) } : {}),
-    ...(url.protocol === 'rediss:' ? { tls: {} } : {}),
-  }
+export function startJobs(db: Database, url: string, call: Generate) {
+  return watchAI(url, 'ai_generate', async () => {
+    // One generation at a time. The conditional SQL claim fences duplicate deliveries.
+    const job = await nextAIJob(db)
+    if (!job) return
+    if (job.waitMs > 0) return job.waitMs
+    await processJob(db, job.id, call)
+    return 0
+  })
 }

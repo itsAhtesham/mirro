@@ -6,7 +6,7 @@ All workspaces and tests inherit strict TypeScript from `tsconfig.base.json`. Th
 
 ## Proposed tools
 
-The scaffold uses pnpm workspaces, React, Vite, Fastify and Zod. The database package uses Drizzle with node-postgres. BullMQ is exercised by the storage integration test. The collaboration prototype uses Yjs, ws and Playwright. Remaining choices below are proposed defaults. Phase 11 uses Groq for local verification. Public hosting remains open.
+The scaffold uses pnpm workspaces, React, Vite, Fastify and Zod. The database package uses Drizzle with node-postgres. PostgreSQL delivers async work through leases and notifications. The collaboration prototype uses Yjs, ws and Playwright. Remaining choices below are proposed defaults. Phase 11 uses Groq for local verification. Railway is the proposed two-service host. The [container check](DEPLOYMENT.md#railway-package) runs locally.
 
 | Layer | Proposed choice | Reason and first check |
 | --- | --- | --- |
@@ -18,7 +18,7 @@ The scaffold uses pnpm workspaces, React, Vite, Fastify and Zod. The database pa
 | API | Node.js, Fastify, Zod | Reuse validated request schemas. Assert exact evaluation payloads in contract tests. |
 | Identity | Argon2id via @node-rs/argon2, opaque PostgreSQL sessions, Fastify rate limiting | Verify expiry and logout on HTTP and existing sockets. Evaluation sessions follow in Phase 8. |
 | Storage | PostgreSQL and Drizzle ORM | Couple update appends, sequence checks and undo records transactionally. Test migrations and snapshot replay. |
-| Jobs | BullMQ, Redis and PostgreSQL | The [dispatcher](../apps/worker/src/jobs.ts) sends job IDs to Redis. A database lease guards delivery. The sync service applies validated outputs. |
+| Jobs | PostgreSQL with LISTEN/NOTIFY | The [worker](../apps/worker/src/jobs.ts) claims eligible jobs, retries at the next deadline and wakes sync after validation. Durable rows survive restarts. |
 | AI | [Groq adapter](../apps/worker/src/groq.ts) with `openai/gpt-oss-20b` | Generate typed content via strict JSON, verify locally and construct editable Yjs changes on the server. |
 | Testing | Vitest and Playwright | Test domain rules, independent browser sessions and offline behaviour. Include real service integration tests. |
 | Operations | Docker Compose, reverse proxy with TLS, GitHub Actions | Reproduce the service topology locally and verify public HTTPS and WebSocket access on deployment. |

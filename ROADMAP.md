@@ -4,6 +4,8 @@
 
 Use this table to choose a phase. Each phase links to its checkboxes and acceptance criteria in [TASKS.md](TASKS.md). Dates are proposed targets in IST. Dependencies list direct prerequisites by phase number. Independent work can start once those prerequisites are met.
 
+**Current priority.** [Phase 14](TASKS.md#phase-14-quality-assurance) and [Phase 15](TASKS.md#phase-15-release) take precedence over optional Phase 13 work. Complete hosted checks and rehearse the walkthrough before considering exports, templates or bonus features.
+
 ## Phase plan
 
 | Phase | Target | Depends on | Evidence to finish |

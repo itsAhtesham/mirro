@@ -9,7 +9,19 @@ Run `pnpm test:storage` separately from `pnpm check`. The [integration test](../
 1. Build a temporary environment file from the single-quoted password template with a literal dollar sign. Use it for Compose and verify Node can authenticate. Run migrations twice on a fresh database and seed twice. Verify disjoint memberships, all four roles and canonical email constraints.
 2. Check duplicate memberships, unauthorized writers, stale revisions and duplicate updates. Assert stable storage codes and verify failed writes leave the head unchanged.
 3. Race two authorized writes at one revision. Expect one commit and one stale revision error.
-4. Enqueue a BullMQ job and replace both containers with their volumes retained. Verify the original bytes and head. Race a downgrade and an append in both orders using [observed lock waits](../packages/database/test/revocation.ts). Then consume the job and check its result. The test removes its own volumes in cleanup.
+4. Replace the PostgreSQL container while keeping its volume. Verify the original bytes and head. Run the membership race in both orders using [observed lock waits](../packages/database/test/revocation.ts). Check that a rolled-back notification stays silent and the idle consumer performs a single scan. Commit a notification, then drop the listener in this temporary database and require a fresh scan on reconnect. The test removes its own volumes during cleanup.
+
+## Mandatory regression run
+
+Use a clean checkout of the candidate revision. Use a supported Node version and the pinned pnpm version from the [setup guide](../README.md#run-locally). Ensure Docker Compose, Chrome and OpenSSL are available. For a complete serial run with deterministic AI responses, execute these commands from the repository root.
+
+```sh
+pnpm install --frozen-lockfile
+pnpm check
+pnpm exec tsx --test --test-concurrency=1 tests/*.integration.ts
+```
+
+The [fixture](../tests/storage-fixture.ts) creates a unique Compose project and dynamic loopback ports. The performance check serves the production web bundle. The other browser checks exercise the local test stack. The [provider run](#ai-facilitator) requires a separate opt-in. Retain counts and timings for each environment in the [acceptance matrix](#acceptance-matrix).
 
 ## Board integration
 
@@ -67,6 +79,8 @@ The test reports elapsed milliseconds using the runner's monotonic clock. Maximu
 
 ## Acceptance matrix
 
+See the [Phase 14 local results](../PROGRESS.md#phase-14-local-verification) for observed outcomes by row. Record a separate set of results at the public URL.
+
 | Case | Exercise | Pass condition |
 | --- | --- | --- |
 | M1 | Register, create workspace and board, share by role, revoke link and change a connected editor to viewer | Server enforces the new access on HTTP, socket and queued job paths. Other boards stay isolated. |
@@ -88,18 +102,24 @@ Run `pnpm test:history` with Docker and Chrome. The [browser suite](../tests/his
 
 The [writer regression](../apps/sync/test/recovery.ts) maintains an independent full replay during 70 commits. It compares a newly opened writer with that replica, repeats a compacted operation, corrupts the latest checkpoint and checks fallback. The suite restarts PostgreSQL before reopening. It also races a prefix checkpoint against a later append, advances a second writer’s head and changes the fence. The [workspace check](../tests/workspace-browser.ts) covers permission loss during a partition.
 
+The same history run takes a custom-format PostgreSQL dump of the disposable database and restores it into a fresh database inside that test project. The restored writer must read checkpoint 68 and replay changes 69–71 to match an independently reconstructed document. Retrying the first operation must keep the head at 71. One new edit must survive a second open at 72 while the source stays at 71. The fixture removes the archive and both databases during cleanup.
+
 ## Comments and mentions
 
-Run `pnpm test:discussion` with Docker and Chrome. The [integration suite](../tests/discussion.integration.ts) registers an owner, editor, commenter, viewer and outsider. It uses disposable PostgreSQL and Redis and runs the migration command twice. An owner posts on a second object and a commenter opens another thread through canvas picking. Check all of the following.
+Run `pnpm test:discussion` with Docker and Chrome. The [integration suite](../tests/discussion.integration.ts) registers an owner, editor, commenter, viewer and outsider. It uses disposable PostgreSQL and runs the migration command twice. An owner posts on a second object and a commenter opens another thread through canvas picking. Check all of the following.
 
 - A commenter replies and selects a teammate with `@`. Compare the canvas with REST before and after. The commenter’s object PATCH fails with 403. The viewer reads the discussion and both posting paths reject the viewer.
 - Submit identical requests concurrently with a repeated recipient. Verify a single committed comment and inbox event. Try a conflicting request body, an invalid object, a foreign recipient, a different board and a forged author ID. Confirm the transaction left no partial thread.
 - Move a note, follow the notification in Chrome and check the focused thread and read state. Repeat from the dashboard. Restore a version that excludes an object and reply on the detached thread. Restart sync and reopen the discussion. Restore the original object and verify the same thread and pin.
 - Delete the disposable commenter’s board grant. Check that subsequent reads, posts, replies and notification acknowledgement fail or return an empty inbox. Other participants retain the discussion and board access.
 
+## Railway container
+
+Run `pnpm test:railway` on a machine with Docker Compose, pnpm and Chrome. The [image test](../tests/railway.smoke.ts) uses an isolated database, local-only browser origin, a dynamically assigned loopback port, one CPU and a 512 MiB application container. It enables evaluator mode, tests an editor WebSocket and an owner HTTP creation, then checks the viewer response. The second browser context submits a summary in account mode and checks that a missing key reaches the UI as an explicit error. No service is provisioned on Railway. See the [hosting settings](DEPLOYMENT.md#railway-package) for the remaining checks.
+
 ## AI facilitator
 
-Run `pnpm test:ai` for the [browser scenario](../tests/ai.integration.ts) with deterministic responses, disposable PostgreSQL and Redis, a BullMQ worker and separate Chrome sessions. It needs Docker and Chrome. Run these commands from the repository root for an optional real Groq check with the local key.
+Run `pnpm test:ai` for the [browser scenario](../tests/ai.integration.ts) with deterministic responses, disposable PostgreSQL, a notification-driven worker and separate Chrome sessions. It needs Docker and Chrome. Run these commands from the repository root for an optional real Groq check with the local key.
 
 ```sh
 pnpm build
@@ -108,7 +128,9 @@ LIVE_GROQ=1 node --env-file=.env --import tsx --test tests/ai.integration.ts
 
 The live-provider option sends synthetic content to Groq and uses provider quota. It finishes after the three workflows. Check that six selected notes move into themes, that the URL shortener diagram has connected editable components and that the summary includes the stated decision and an action quote. After each job, a second editor reloads and reverses it while a viewer watches. Confirm the original board state and check that the viewer cannot undo.
 
-The deterministic run also replays a completed job after worker and sync restarts, drags a diagram node, checks connector projection and tries undo after a later edit. It injects malformed output and a timeout, changes source text, revokes an editor, cancels work and restores an earlier version during generation. Check for duplicate or stale changes. Repeat the three workflows on the submission deployment when publication resumes and record hosted evidence separately.
+The durable queue test stops the worker, issues duplicate submissions and checks that both replies identify the same queued job. It then stops sync, restarts generation and waits for a persisted applying result. On restart sync must publish exactly one edit. An expired lease, backoff or cancellation must still respect the current job state.
+
+The deterministic run also replays a completed job after worker and sync restarts, drags a diagram node, checks connector projection and tries undo after a later edit. It injects one diagram with a missing endpoint and expects exactly one board change after recovery. Two consecutive invalid results must fail with the revision unchanged. It also simulates a timeout, changes source text, revokes an editor, cancels work and restores an earlier version during generation. Check for duplicate or stale changes. Repeat the three workflows on the submission deployment when publication resumes and record hosted evidence separately.
 
 ## Measurement protocol
 

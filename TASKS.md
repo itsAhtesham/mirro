@@ -232,6 +232,8 @@ Check a task only after verifying it. Finish a phase when its acceptance criteri
 
 **Depends on** [Phase 7](#phase-7-drawing-tools), [Phase 10](#phase-10-comments), [Phase 11](#phase-11-ai-facilitator), [Phase 12](#phase-12-performance).
 
+**Deferred.** Finish mandatory verification, deployment and submission first. Exports, templates and bonus items remain optional.
+
 - [ ] G1 — Export PNG and check bounds and text.
 - [ ] G1 — Export SVG and inspect shapes and connectors.
 - [ ] G1 — Export PDF and inspect the rendered page.
@@ -246,14 +248,17 @@ Check a task only after verifying it. Finish a phase when its acceptance criteri
 
 **Depends on** [Phase 10](#phase-10-comments), [Phase 11](#phase-11-ai-facilitator), [Phase 12](#phase-12-performance).
 
-- [ ] From a clean checkout, run formatting, linting, strict type checks, builds and unit tests for all workspaces.
-- [ ] Run database, API, sync and worker integration tests with isolated fixtures.
-- [ ] Run browser tests for M1–M6, including reconnect, history, comment permissions and shared AI undo.
+- [x] From a clean checkout, run formatting, linting, strict type checks, builds and unit tests for all workspaces.
+- [x] Run database, API, sync and worker integration tests with isolated fixtures.
+- [x] Run browser tests for M1–M6, including reconnect, history, comment permissions and shared AI undo.
 - [ ] Repeat the exact evaluator contract, six-browser and 10+ editor scenarios on the live candidate.
 - [ ] Repeat the live 2,000-object measurements and verify each included Phase 13 feature.
-- [ ] Test backup restoration and deployment recovery in isolation. Verify the board log replays correctly.
-- [ ] Fix critical failures, add regression coverage and repeat affected checks on the new revision.
+- [x] Run an isolated PostgreSQL dump and restore. Verify replay, duplicate delivery and independent edits on the restored copy.
+- [ ] Exercise deployment recovery with the chosen hosting provider and confirm the public endpoints recover.
+- [x] Fix the invalid diagram failure, add regression coverage and rerun the affected checks locally.
 - [ ] Update setup commands, configuration examples, known limitations and walkthrough evidence. Rehearse once.
+
+**Local evidence.** [The Phase 14 results](PROGRESS.md#phase-14-local-verification) cover the clean checkout, browser matrix, real-provider run and recovery drill. The walkthrough needs a timed rehearsal. Hosted verification awaits a deployment.
 
 **Acceptance criteria** — Record the tested revision and results for every row of the [acceptance matrix](docs/TESTING.md#acceptance-matrix). Confirm a clean build, passing mandatory live checks and no unresolved critical regressions. Identify any failed or untested cases explicitly.
 
@@ -261,6 +266,7 @@ Check a task only after verifying it. Finish a phase when its acceptance criteri
 
 **Depends on** [Phase 14](#phase-14-quality-assurance).
 
+- [x] Prepare the local application image and private PostgreSQL queue. Verify recovery and the single public port with disposable storage.
 - [ ] Recheck portal fields, repository creation time and the deadline. Verify public GitHub access in a signed-out browser.
 - [ ] Review repository history and release artifacts for credentials, private screenshots and local configuration.
 - [ ] Deploy the verified revision following the [release checklist](docs/DEPLOYMENT.md). Confirm storage, worker, HTTPS, WebSocket and evaluation flag health.

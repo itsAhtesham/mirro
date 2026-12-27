@@ -1,6 +1,6 @@
 # Proposed system architecture
 
-The [brief](REQUIREMENTS.md) defines the required capabilities. This is a design to test. No services have been deployed.
+The [brief](REQUIREMENTS.md) defines the required capabilities. This is a design to test. The [two-service image](DEPLOYMENT.md#railway-package) runs on local Docker. Hosted checks are pending.
 
 The [Phase 3 demo](../README.md#try-the-shared-board) runs one board locally. Vite forwards HTTP requests to the API and WebSocket connections to sync. The API forwards demo commands to the [same writer](../apps/sync/src/writer.ts) used by connected editors. The worker is outside this edit path. The broader boundaries below describe the target system.
 
@@ -15,7 +15,7 @@ In Phase 10 the API forwards thread creation to the [board writer](../apps/sync/
 ```text
 Browser ── HTTPS ── API ─────────────── PostgreSQL (access, comments, jobs)
    │                 │                         ▲
-   │                 ├── Redis queue ── AI worker ── model provider
+   │                 ├── Postgres queue ── AI worker ── model provider
    │                 │                     │
    └── WebSocket ── board sync service ◀────┘
                      ▲          │
@@ -30,7 +30,7 @@ Browser ── HTTPS ── API ─────────────── Po
 | Sync | Maintain the active Yjs document per board, validate access, merge edits, persist accepted changes and broadcast. Own restore and shared AI undo. |
 | Worker | Fetch an authorized input snapshot, run a model job, validate its output and send a single operation to sync. Report progress through the job record. |
 | PostgreSQL | Durable metadata, change log, snapshots, version references and AI operation records. |
-| Redis | Job delivery. Optional cross-instance fan-out for the scaling bonus. Recovery uses durable storage. |
+| Queue | PostgreSQL job rows hold attempts, deferred retries, expiring leases and validated outputs. Transactional notifications wake consumers. |
 
 ## One board, one commit path
 
@@ -46,7 +46,7 @@ The [canvas](../apps/web/src/board/canvas.tsx) keeps the full replica on the cli
 
 ## AI and undo
 
-The sync service captures the relevant inputs and returns a durable job ID. The [worker](../apps/worker/src/jobs.ts) dispatches due IDs through Redis, claims a database lease and runs Groq outside the board writer. The [delivery loop](../apps/sync/src/ai-delivery.ts) submits validated results to the active writer. The worker validates proposed changes and the writer rechecks permissions and affected fields. If inputs changed incompatibly, ask for a rerun. Commit one grouped edit and a durable inverse record. Authorized editors can invoke shared undo even after reconnect. Keep individual local undo separate. See [collaboration design](CRDT.md).
+The sync service captures the relevant inputs and returns a durable job ID. The [worker](../apps/worker/src/jobs.ts) listens for committed work, claims a database lease and runs Groq outside the board writer. The [delivery listener](../apps/sync/src/ai-delivery.ts) submits validated results to the active writer. The worker validates proposed changes and the writer rechecks permissions and affected fields. If inputs changed incompatibly, ask for a rerun. Commit one grouped edit and a durable inverse record. Authorized editors can invoke shared undo even after reconnect. Keep individual local undo separate. See [collaboration design](CRDT.md).
 
 ## Failure cases to prove first
 

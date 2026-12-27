@@ -141,8 +141,8 @@ async function scenario(origin: string, db: Database, restart: () => Promise<voi
   }
 }
 test('offline reload in both reconnect orders, version restore and stale draft recovery', () =>
-  withStorage(async ({ url, restart }) => {
-    await checkRecovery(url, restart)
+  withStorage(async ({ url, restart, restoreBackup }) => {
+    await checkRecovery(url, restart, restoreBackup)
     const database = url()
     const storage = connectDatabase(database)
     try {

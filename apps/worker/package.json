@@ -10,7 +10,6 @@
   "dependencies": {
     "@mirro/config": "workspace:*",
     "@mirro/shared": "workspace:*",
-    "bullmq": "5.81.6",
     "fastify": "5.12.10",
     "@mirro/database": "workspace:*"
   }

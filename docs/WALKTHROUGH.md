@@ -1,10 +1,10 @@
 # Preparing for the 20-minute AI walkthrough
 
-The walkthrough counts for 50% of the final assessment. The three questions below come from S3. These are rehearsal notes for a proposed implementation. Replace design claims with code locations, recorded results and actual trade-offs before submission.
+The walkthrough counts for 50% of the final assessment. The three questions come from S3. Use the code paths below and the [local acceptance record](../PROGRESS.md#phase-14-local-verification). Rehearse on disposable boards so you can restore and undo freely.
 
 ## Current code to explain
 
-Start with the root `package.json`. The development script builds shared packages before launching the app and package watchers. Each Node service separates its Fastify factory in `src/app.ts` from socket binding in `src/main.ts`. This allows [health tests](../tests/services.test.ts) to exercise the routes without opening ports. A successful health response confirms the process is running. It says nothing about board synchronization or AI availability.
+Start with the root `package.json`. The development script builds shared packages before launching the app and package watchers. Each Node service separates its Fastify factory in `src/app.ts` from socket binding in `src/main.ts`. This allows [health tests](../tests/services.test.ts) to exercise the routes without opening ports. After showing process health, verify a shared edit and a completed job to demonstrate that sync and inference also work.
 
 Trace [appendBoardUpdate](../packages/database/src/updates.ts) with two writers that both read revision 1. PostgreSQL locks the board and membership rows. The winner commits sequence 2 and updates the head in the same transaction. The waiting writer sees head 2 and must restage its edit. The [storage test](../packages/database/test/storage.ts) verifies this ordering. Merging the edits themselves belongs to the CRDT layer.
 
@@ -32,6 +32,12 @@ For Phase 9, edit opposite ends of a note in two offline tabs, wait for local sa
 
 For Phase 10, use an owner and a commenter. Open **Comments**, pin a thread to a note, reply and select the owner from the @ picker. Show the [writer’s anchor check](../apps/sync/src/writer.ts) and [permission and delivery transaction](../packages/database/src/discussion.ts). Explain how a UUID retry yields one notification, even when two copies arrive together. Move the note as owner and follow the mention from the dashboard. Restore an earlier canvas and demonstrate the detached conversation in **All threads**. Use the [access regression](../tests/discussion.integration.ts) to show how removing a member changes what they can read.
 
+For Phase 12, open the [2,000-object test](../tests/performance.integration.ts) and [canvas](../apps/web/src/board/canvas.tsx). The 1,440 × 900 test mounted 48 board objects at the initial zoom. Click Fit and show all 2,000. Explain how projecting connectors before filtering preserves a line that crosses the viewport when its two ends are offscreen. Compare opening and panning timings separately.
+
+For Phase 14, explain how the [worker](../apps/worker/src/jobs.ts) handles an invalid diagram. A JSON response can have the right fields yet refer to a nonexistent node. The first invalid diagram returns to the queue. The next claim checks the original session, current board grant and generation. Show the [regression](../tests/ai.integration.ts) where two invalid diagrams leave the board head unchanged. A viewer can observe progress and an editor can undo a clean result after reconnect.
+
+For the two-service package, show the [database queue](../packages/database/src/ai.ts) and the [listener](../packages/database/src/ai-queue.ts). Run the [offline consumer scenario](../tests/ai.integration.ts) and inspect the queued state before restarting the worker. Explain why its job row survives a missed notification and how the startup scan claims it. A notification carries no source text. The request still runs in the background. The sync service owns the final canvas transaction. Show the [Railway package](DEPLOYMENT.md#railway-package) and explain the limits of a single writer.
+
 ## Suggested rehearsal
 
 | Minutes | Demonstration |
@@ -49,7 +55,7 @@ Use a specific sticky note. Alice moves it while Bob edits its text offline. Exp
 
 ## How are snapshots and updates stored?
 
-Draw a snapshot through sequence 80 and a durable log containing 81–85. Explain how opening the board decodes the snapshot and replays five updates. If 86 arrives during compaction through 85, show why 86 remains in the tail. Identify the transaction boundary, recovery after a crash and how historical versions survive pruning. Demonstrate restoring an older board while a client is offline.
+Trace [compaction](../packages/database/src/versions.ts) through update 64. In the [recovery test](../apps/sync/test/recovery.ts), corrupt that checkpoint and show how [replay](../packages/database/src/replay.ts) verifies the checksum at 32 and requires all 38 later updates through 70. Race compaction through 68 with update 71. On the database restored from the archive, show the intact 68 checkpoint and the three remaining updates. Retry the creation and explain why the receipt prevents a duplicate. Then show how a named version restore advances the generation and protects pending drafts.
 
 ## How does an AI edit stay undoable for everyone?
 

@@ -12,7 +12,7 @@ const tasks = {
   cluster:
     'Partition every input index exactly once into meaningful labelled themes. Use only supplied integer indices, no IDs or note text as references. Use at most 12 groups.',
   diagram:
-    'Design an architecture for the requested system with 3 to 10 concise, editable nodes and directed edges. Use zero-based positions in nodes for edge from/to. No self loops or repeated pairs. Use rect for components and ellipse for stores. Label each flow.',
+    'Draw the requested architecture with 3 to 10 concise nodes and at least one directed edge. Use rect for components and ellipse for stores. Create nodes first. For N nodes use integer endpoints from 0 through N-1. Use distinct endpoints on each edge. Combine flows between the same ordered pair into one short label. Check every endpoint before returning JSON.',
   summary:
     'Summarize the given board in up to 900 characters, covering decisions and next steps. Return action items as exact contiguous verbatim quotes from original notes with their integer source index. Do not infer new tasks, owners or deadlines. Use an empty actions array if none are stated.',
 }
