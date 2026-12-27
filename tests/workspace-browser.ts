@@ -34,8 +34,26 @@ export async function createProject(owner: Page) {
   await button(owner, 'Create board').click()
   await live(owner, 'owner')
   await button(owner, 'Sticky note').click()
-  await note(owner).fill('Start')
+  // Sample the header before the server acknowledges the first keystroke.
+  const header = await owner.locator('.board-bar').evaluateHandle((bar) => {
+    const status = bar.querySelector('output')
+    if (!status) throw new Error('Missing board status')
+    const controls = Array.from(bar.querySelectorAll('button'))
+    let firstSave: string | null = null
+    const observer = new MutationObserver(() => {
+      if (status.dataset.status === 'Saving') firstSave ??= status.textContent
+    })
+    observer.observe(status, { attributes: true, attributeFilter: ['data-status'] })
+    return () => {
+      observer.disconnect()
+      return { firstSave, mounted: controls.every((button) => button.isConnected) }
+    }
+  })
+  await note(owner).pressSequentially('Start')
   await live(owner, 'owner')
+  assert.deepEqual(await header.evaluate((read) => read()), { firstSave: 'Live', mounted: true })
+  assert.ok(await note(owner).evaluate((input) => document.activeElement === input))
+  await header.dispose()
   await button(owner, 'Boards').click()
   await button(owner, 'Open Retrospective').click()
   await live(owner, 'owner')

@@ -256,6 +256,7 @@ Check a task only after verifying it. Finish a phase when its acceptance criteri
 - [x] Run an isolated PostgreSQL dump and restore. Verify replay, duplicate delivery and independent edits on the restored copy.
 - [ ] Exercise deployment recovery with the chosen hosting provider and confirm the public endpoints recover.
 - [x] Fix the invalid diagram failure, add regression coverage and rerun the affected checks locally.
+- [x] Keep the board header steady while typing and verify focus, persistence and delayed sync feedback in Chrome.
 - [ ] Update setup commands, configuration examples, known limitations and walkthrough evidence. Rehearse once.
 
 **Local evidence.** [The Phase 14 results](PROGRESS.md#phase-14-local-verification) cover the clean checkout, browser matrix, real-provider run and recovery drill. The walkthrough needs a timed rehearsal. Hosted verification awaits a deployment.

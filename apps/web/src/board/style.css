@@ -47,7 +47,8 @@
   background: #f5a524;
   border-radius: 50%;
 }
-.board output[data-status='Live']::before {
+.board output[data-status='Live']::before,
+.board output[data-brief-save='true']::before {
   background: #0d9d6a;
 }
 .identity {
@@ -306,6 +307,9 @@
 .drawing-tools button:disabled {
   opacity: 0.45;
   cursor: default;
+}
+.board:has(output[data-brief-save='true']) :is(.board-bar .plain, .drawing-tools button):disabled {
+  transition: opacity 0s 500ms;
 }
 .drawing-tools button:hover:enabled {
   background: #eeecff;

@@ -24,6 +24,26 @@ type Props =
       signOut: () => Promise<boolean>
     }
 
+function SyncStatus({ status, pending, cached }: Pick<View, 'status' | 'pending' | 'cached'>) {
+  const [slowSave, setSlowSave] = useState(false)
+  useEffect(() => {
+    if (status !== 'Saving') {
+      setSlowSave(false)
+      return
+    }
+    // Only delay the visual hint. Each keystroke still goes straight to sync.
+    const timer = window.setTimeout(() => setSlowSave(true), 500)
+    return () => window.clearTimeout(timer)
+  }, [status])
+  const briefSave = status === 'Saving' && !slowSave
+  return (
+    <output data-status={status} data-cached={cached} data-brief-save={briefSave}>
+      {briefSave ? 'Live' : status}
+      {!briefSave && pending > 0 && ` · ${pending} pending`}
+    </output>
+  )
+}
+
 export function BoardScreen(props: Props) {
   const { identity } = props
   const [signingOut, setSigningOut] = useState(false)
@@ -50,11 +70,12 @@ export function BoardScreen(props: Props) {
       : workspaceApi(identity.token, () => client.expire()),
   )
   const boardId = demo ? '' : identity.board
+  const connected = view.status === 'Live' || view.status === 'Saving'
   const discussion = useDiscussion({
     api,
     board: boardId,
     role: view.role ?? null,
-    live: view.status === 'Live' || view.status === 'Saving',
+    live: connected,
     notes: view.notes,
     view: viewport,
     setView: setViewport,
@@ -171,18 +192,19 @@ export function BoardScreen(props: Props) {
               ? 'Evaluation board'
               : 'Idea board'}
         </h1>
-        <output data-status={view.status} data-cached={view.cached}>
-          {view.status}
-          {view.pending > 0 && ` · ${view.pending} pending`}
-        </output>
+        <SyncStatus status={view.status} pending={view.pending} cached={view.cached ?? false} />
         {!demo && view.role && <span className="board-role">{view.role}</span>}
         {discussion?.toggle}
         {discussion && api && (
           <Notifications api={api} board={boardId} open={(item) => discussion.show(item)} />
         )}
-        {api && !demo && !('evaluation' in identity) && view.role && view.status === 'Live' && (
+        {api && !demo && !('evaluation' in identity) && view.role && connected && (
           <>
-            <button className="plain" onClick={() => setVersions(true)}>
+            <button
+              className="plain"
+              disabled={view.status === 'Saving'}
+              onClick={() => setVersions(true)}
+            >
               Versions
             </button>
             {versions && (
@@ -195,15 +217,11 @@ export function BoardScreen(props: Props) {
             )}
           </>
         )}
-        {api &&
-          !demo &&
-          !('evaluation' in identity) &&
-          view.role === 'owner' &&
-          view.status === 'Live' && (
-            <button className="primary" onClick={() => setShare(true)}>
-              Share
-            </button>
-          )}
+        {api && !demo && !('evaluation' in identity) && view.role === 'owner' && connected && (
+          <button className="primary" onClick={() => setShare(true)}>
+            Share
+          </button>
+        )}
         {!demo &&
           !('evaluation' in identity) &&
           api &&
