@@ -154,6 +154,7 @@ Check a task only after verifying it. Finish a phase when its acceptance criteri
 - [x] Implement `POST /api/eval/session` with one board, four users and the five exact response fields from the [API contract](docs/API.md).
 - [x] Implement `GET /api/boards/{board_id}/objects` and `POST /api/boards/{board_id}/objects` for all six types.
 - [x] Implement `PATCH /api/boards/{board_id}/objects/{id}` and preserve unspecified fields.
+- [x] Verify small API objects across two open browsers, retain drawing defaults and reject invalid dimensions.
 - [x] Exercise all four bearer tokens, invalid credentials and isolation between two evaluation sessions.
 - [ ] Deploy the web, API and sync services with HTTPS and secure WebSockets. Enable evaluation hooks on the live test deployment.
 - [ ] Configure trusted proxy addresses for the deployment. Verify separate authentication limits for distinct source IPs and reset after the limit window.

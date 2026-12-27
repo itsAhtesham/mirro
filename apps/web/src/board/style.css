@@ -366,6 +366,14 @@
   padding: 0 10px;
   font-size: 23px;
 }
+.sticky[data-compact='true'] .grip {
+  height: min(10px, 25%);
+  padding: 0;
+}
+.sticky[data-compact='true'] textarea {
+  padding: 0 4px;
+  font-size: 16px;
+}
 .sticky[data-type='frame'] {
   border-color: #8b92aa;
   z-index: -1;

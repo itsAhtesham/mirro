@@ -6,7 +6,7 @@ export const maxFrameBytes = 70000
 const maxEncodedUpdate = 65536
 export const coordinateLimit = 100000
 const coordinate = z.number().min(-coordinateLimit).max(coordinateLimit)
-export const minDimension = 80
+export const minDimension = 1
 export const maxDimension = 2000
 const dimension = z.number().min(minDimension).max(maxDimension)
 

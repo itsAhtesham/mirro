@@ -47,7 +47,7 @@ The demo normalizes object and operation UUIDs to lowercase before lookup and re
 
 ### Local drawing fields · Phase 7
 
-All six types accept the common creation fields. Coordinates give the centre. Input dimensions use the existing 80–2,000 range. A connector can also provide `from` and `to` UUIDs for two distinct visible objects on this board. Both must be present together. A connector cannot target another connector. Omitting both creates a free line. GET computes attached line bounds from the current endpoints, so a horizontal or vertical span can be zero. PATCH can change labels and free geometry. Endpoint references are fixed at creation. The local writer checks access before resolving a reference.
+All six types accept the common creation fields. Coordinates give the centre. POST and PATCH accept width and height from 1 to 2,000 board units inclusive. The canvas keeps its default tool sizes and an 80-unit minimum for new drawings. A connector can also provide `from` and `to` UUIDs for two distinct visible objects on this board. Both must be present together. A connector cannot target another connector. Omitting both creates a free line. GET computes attached line bounds from the current endpoints, so a horizontal or vertical span can be zero. PATCH can change labels and free geometry. Endpoint references are fixed at creation. The local writer checks access before resolving a reference.
 
 ## Local evaluation and presence
 

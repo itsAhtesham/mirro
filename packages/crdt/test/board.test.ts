@@ -223,7 +223,7 @@ describe('drawing gestures', () => {
     const result = hidden.stage(a.visibility(initial.id, true))
     expect(result.notes()).toEqual(a.notes())
     expect(result.notes().find((n) => n.id === initial.id)?.text).toBe('Still here')
-    expect(() => a.stage(b.patch(initial.id, { w: 55 }))).toThrow()
+    expect(() => a.stage(b.patch(initial.id, { w: 0 }))).toThrow()
   })
 })
 function assertUpdate(value: Uint8Array | undefined): asserts value is Uint8Array {
@@ -234,7 +234,7 @@ function assertUpdate(value: Uint8Array | undefined): asserts value is Uint8Arra
 it.each(['sticky', 'text', 'rect', 'ellipse', 'connector', 'frame'])(
   'accepts the common creation fields for %s',
   (type) => {
-    const input = noteInput.parse({ type, x: 150, y: -50, w: 190, h: 170, text: 'Label' })
+    const input = noteInput.parse({ type, x: 150, y: -50, w: 1, h: 2000, text: 'Label' })
     const item = { ...input, id: randomUUID() }
     const a = new Board()
     const b = new Board()

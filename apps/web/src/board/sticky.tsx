@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, useState } from 'react'
-import { corners } from './geometry.js'
+import { corners, minCanvasDimension } from './geometry.js'
 import type { BoardClient } from './client.js'
 import { textLimit, type Board, type Note, type Patch } from '@mirro/crdt'
 
@@ -52,10 +52,11 @@ export function Sticky({
     if (range) input.setSelectionRange(range.start, range.end, direction.current)
   }, [note])
 
-  const { x, y, w, h } = { ...note, ...patch }
+  const { x, y, w, h = note.h } = { ...note, ...patch }
   return (
     <article
       data-note={note.id}
+      data-compact={h < minCanvasDimension}
       data-color={colorIndex}
       data-x={x}
       data-y={y}

@@ -249,6 +249,12 @@ The [workspace browser check](tests/workspace-browser.ts) verifies the first sav
 
 The first web build caught an optional cache flag passed as undefined. After defaulting the flag to false, `pnpm check` passed with 103 unit tests and the workspace suite passed again. Local smoke checks briefly saw connection refusals while the development services restarted during builds. The final `pnpm smoke` passed for web, API, sync and worker.
 
+## Local object size check
+
+The screenshots leave object dimensions unspecified. Mirro accepts 1–2,000 units per input axis so small API objects can replicate through the same document. New drawings retain their defaults and 80-unit drag minimum. Resizing one axis preserves an existing smaller dimension on the other axis.
+
+The first build caught an optional preview height. The renderer now falls back to the saved height. Local `pnpm check` passed with 104 unit tests. The canvas, drawing and [evaluation](tests/evaluation.integration.ts) suites passed in an isolated copy with Chrome and disposable PostgreSQL. Owner and viewer saw a 100 × 40 text box and its 64 × 32 resize. POST and PATCH rejected zero, negative and oversized input. Local `pnpm smoke` passed for all four services. Hosted verification is pending.
+
 ## Next session
 
 Prioritize the timed rehearsal and the remaining [mandatory QA and release checks](TASKS.md#phase-14-quality-assurance). Publication requires owner approval and a hosting target. Keep [Phase 13](TASKS.md#phase-13-additional-features) deferred until mandatory work is complete.

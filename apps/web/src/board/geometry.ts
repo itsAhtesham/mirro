@@ -1,9 +1,10 @@
-import { coordinateLimit, minDimension, maxDimension, type Note, type Patch } from '@mirro/crdt'
+import { coordinateLimit, maxDimension, type Note, type Patch } from '@mirro/crdt'
 
 export type Point = { x: number; y: number }
 export type Camera = Point & { scale: number }
 export type Box = Point & { w: number; h: number }
 export const initialCamera = { x: 0, y: 0, scale: 1 }
+export const minCanvasDimension = 80
 export const corners = ['nw', 'ne', 'sw', 'se'] as const
 export type Corner = (typeof corners)[number]
 
@@ -114,7 +115,8 @@ export function resize(note: Box, corner: Corner, delta: Point) {
     const room = 2 * (coordinateLimit - sign * position)
     const next = clamp(
       size + sign * Math.round(distance),
-      minDimension,
+      // An API-created object can already be smaller than the drawing handles allow.
+      Math.min(size, minCanvasDimension),
       Math.min(maxDimension, size + room),
     )
     return { size: next, position: position + (sign * (next - size)) / 2 }

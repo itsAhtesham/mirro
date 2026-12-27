@@ -1,12 +1,6 @@
-import { members } from '../apps/web/src/board/tools.js'
+import { drawing, members, tools } from '../apps/web/src/board/tools.js'
 import { expect, it } from 'vitest'
-import {
-  coordinateLimit,
-  maxDimension,
-  minDimension,
-  notePatch,
-  type Note,
-} from '../packages/crdt/src/index.js'
+import { coordinateLimit, maxDimension, notePatch, type Note } from '../packages/crdt/src/index.js'
 import {
   fit,
   initialCamera,
@@ -50,15 +44,24 @@ it('selects by intersection in either drag direction', () => {
   expect(intersects(note, marquee({ ...start, x: 125 }, end))).toBe(false)
 })
 
+it('keeps click defaults and the canvas drag minimum for new drawings', () => {
+  const start = { x: 0, y: 0 }
+  for (const tool of tools) {
+    expect(drawing(tool, start, start)).toMatchObject({ w: tool.w, h: tool.h })
+    expect(drawing(tool, start, { x: 20, y: 12 })).toMatchObject({ w: 80, h: 80 })
+  }
+})
+
 it('keeps the opposite corner fixed at minimum size and omits untouched axes', () => {
   expect(resize(note, 'nw', { x: 234, y: 400 })).toEqual({
     x: 84,
     y: 10,
-    w: minDimension,
-    h: minDimension,
+    w: 80,
+    h: 80,
   })
   expect(resize(note, 'se', { x: 3000, y: 0 })).toEqual({ x: 924, w: maxDimension })
   expect(resize({ ...note, x: coordinateLimit }, 'ne', { x: 5, y: 0 })).toEqual({})
+  expect(resize({ ...note, w: 100, h: 40 }, 'se', { x: 10, y: 0 })).toEqual({ x: 29, w: 110 })
 })
 
 it('limits group motion at the first boundary and skips empty edits', () => {

@@ -1,5 +1,5 @@
-import { minDimension, maxDimension, coordinateLimit, type Note } from '@mirro/crdt'
-import type { Point, Box } from './geometry.js'
+import { maxDimension, coordinateLimit, type Note } from '@mirro/crdt'
+import { minCanvasDimension, type Point, type Box } from './geometry.js'
 import type { Drawing } from './requests.js'
 
 export const tools = [
@@ -14,7 +14,7 @@ export type Tool = (typeof tools)[number]
 function size(distance: number, fallback: number) {
   return Math.abs(distance) < 4
     ? fallback
-    : Math.max(minDimension, Math.min(maxDimension, Math.round(Math.abs(distance))))
+    : Math.max(minCanvasDimension, Math.min(maxDimension, Math.round(Math.abs(distance))))
 }
 
 export function drawing(tool: Tool, start: Point, end: Point): Drawing {

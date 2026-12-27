@@ -218,6 +218,27 @@ async function verifyContract(url: string, a: Session, b: Session) {
     await status(viewer.page, 'Live')
     await owner.page.locator('[data-peer]').waitFor()
     await compare(viewer.page, expected)
+
+    // Both open replicas must render dimensions below the canvas drawing minimum.
+    const small = { ...payload, type: 'text' as const, w: 100, h: 40, text: 'Plan' }
+    const id = await add(a.owner_token, small)
+    const withText = [...expected, { ...small, id }].sort((left, right) =>
+      left.id.localeCompare(right.id),
+    )
+    for (const client of [owner, viewer]) {
+      await compare(client.page, withText)
+      const label = client.page.locator('[data-note="' + id + '"] textarea')
+      assert.ok(await label.evaluate((el) => el.scrollHeight <= el.clientHeight))
+    }
+    const size = { w: 64, h: 32 }
+    assert.equal((await request(a.editor_token, 'PATCH', size, id)).status, 200)
+    const resized = withText.map((note) => (note.id === id ? { ...note, ...size } : note))
+    for (const client of [owner, viewer]) await compare(client.page, resized)
+    for (const change of [{ w: 0 }, { h: -1 }, { w: 2001 }]) {
+      assert.equal((await request(a.owner_token, 'POST', { ...small, ...change })).status, 400)
+      assert.equal((await request(a.editor_token, 'PATCH', change, id)).status, 400)
+    }
+    assert.deepEqual(await read(a.viewer_token), resized)
   } finally {
     await browser.close()
   }
